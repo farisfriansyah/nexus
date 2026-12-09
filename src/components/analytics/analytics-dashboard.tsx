@@ -2,7 +2,6 @@
 import { nowMs } from "@/lib/status/time";
 
 import { useMemo, useState } from "react";
-import { QueryProvider } from "@/components/providers/query-provider";
 import { Button } from "@/components/ui/button";
 import { currentPeriod, periodLabel, shiftPeriod } from "@/lib/status/time";
 import { PeriodContext } from "@/widgets/ops-eng/_shared/data";
@@ -20,7 +19,7 @@ import { TravoSlideProvider } from "@/features/travo/provider";
 const NO_HIDDEN: string[] = [];
 
 export function AnalyticsDashboard({ layout, tab }: { layout: LegacyLayout; tab: string }) {
-  return <QueryProvider><AnalyticsContent layout={layout} tab={tab} /></QueryProvider>;
+  return <AnalyticsContent layout={layout} tab={tab} />;
 }
 
 function AnalyticsContent({ layout, tab }: { layout: LegacyLayout; tab: string }) {

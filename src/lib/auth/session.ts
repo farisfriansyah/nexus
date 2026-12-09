@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Session } from "next-auth";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { auth } from "@/auth";
-import { DEV_LOGIN_COOKIE, devSession, isDevLoginEnabled } from "@/lib/auth/dev-login";
+import { DEV_LOGIN_COOKIE, devSession, isDevLoginEnabled, isLocalDevBypass, localDevSession } from "@/lib/auth/dev-login";
 import { hasManagementAccess } from "@/lib/auth/roles";
 import { recordSecurityAudit } from "@/lib/audit";
 
@@ -17,6 +17,7 @@ export async function requireSession(): Promise<AppSession> {
   if (process.env.NODE_ENV !== "production" && process.env.AUTH_E2E_BYPASS === "1") {
     return { user: { name: "E2E Viewer", email: "viewer@mikatasa.com", role: "viewer" }, expires: "2099-01-01T00:00:00.000Z" };
   }
+  if (isLocalDevBypass((await headers()).get("host"))) return localDevSession;
   if (isDevLoginEnabled() && (await cookies()).has(DEV_LOGIN_COOKIE)) return devSession;
   const result: unknown = await auth();
   if (!isSession(result) || !result.user?.email) redirect("/login");

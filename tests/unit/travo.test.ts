@@ -1,9 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const routeMocks = vi.hoisted(() => ({ query: vi.fn(), audit: vi.fn(), cleanup: vi.fn(), session: vi.fn() }));
+vi.mock("@/lib/db", () => ({ getDb: () => ({ $queryRaw: routeMocks.query }) }));
+vi.mock("@/lib/auth/session", () => ({ requireSession: routeMocks.session }));
+vi.mock("@/features/travo/alert-log", () => ({ recordTravoAlertTransitions: routeMocks.audit }));
+vi.mock("@/lib/audit", () => ({ cleanupOldLogs: routeMocks.cleanup }));
 import { configForTravoUnit, travoUnitForSlideId } from "../../src/features/travo/config";
 import { formatTravoValue, isTravoReadingStale } from "../../src/features/travo/format";
 import { travoMetricValue } from "../../src/features/travo/live";
 import { travoApiPayloadSchema } from "../../src/features/travo/schema";
 import { ENERGY_FIELDS, SUMMARY_FIELDS, formatTotalField } from "../../src/features/travo/overview";
+import { GET } from "../../src/app/api/travo/[unit]/route";
 
 const payload = {
   rawWeight: {
@@ -35,6 +42,46 @@ describe("Travo live data", () => {
     expect(configForTravoUnit(configs, 4)).toEqual(configs[3]);
     expect(configForTravoUnit(configs, 0)).toBeNull();
     expect(configForTravoUnit(configs, 5)).toBeNull();
+  });
+
+  describe("Travo API timeout", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+      vi.resetAllMocks();
+    });
+
+    it.each([
+      { delay: 9_000, status: 200 },
+      { delay: 16_000, status: 502 }
+    ])("returns $status for an upstream response delayed by $delay ms", async ({ delay, status }) => {
+      vi.useFakeTimers();
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), ms);
+        return controller.signal;
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      routeMocks.query.mockResolvedValue([{ machineId: "T1-TRAVO", listenerApiPort: "8221" }]);
+      routeMocks.session.mockResolvedValue({});
+      routeMocks.audit.mockResolvedValue(undefined);
+      routeMocks.cleanup.mockResolvedValue(undefined);
+      vi.stubGlobal("fetch", vi.fn((_url: string, options: { signal: AbortSignal }) => new Promise<Response>((resolve, reject) => {
+        const timer = setTimeout(() => resolve(Response.json(payload)), delay);
+        options.signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(options.signal.reason);
+        });
+      })));
+
+      const result = GET(new Request("http://localhost/api/travo/1"), { params: Promise.resolve({ unit: "1" }) });
+      await vi.advanceTimersByTimeAsync(delay);
+      const response = await result;
+      expect(response.status).toBe(status);
+      expect(routeMocks.audit).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+      if (status === 502) expect(console.error).toHaveBeenCalled();
+    });
   });
 
   it("keeps Travo identity for current and legacy per-phase slide IDs", () => {

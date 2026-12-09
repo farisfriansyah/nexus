@@ -16,13 +16,14 @@ import type { TvLayoutProfileSummary } from "@/features/layout/store";
 const PROFILE_STORAGE_KEY = "nexus-tv-layout-profile";
 
 export function Topbar({
-  mode, name, email, canManage = false, profiles = []
+  mode, name, email, canManage = false, profiles = [], localBypass = false
 }: {
   mode: "tv" | "analytic";
   name?: string | null;
   email: string;
   canManage?: boolean;
   profiles?: TvLayoutProfileSummary[] | null;
+  localBypass?: boolean;
 }) {
   const params = useParams<{ tab?: string }>();
   const pathname = usePathname();
@@ -112,8 +113,7 @@ export function Topbar({
         {mode === "tv" && (
           <TvSettings tab={activeTab} />
         )}
-        {mode === "analytic" && <UserMenu name={name} email={email} />}
-        {mode === "tv" && <UserMenu name={name} email={email} />}
+        <UserMenu name={name} email={email} localBypass={localBypass} />
       </div>
     </header>
   );

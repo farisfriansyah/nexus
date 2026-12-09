@@ -6,10 +6,13 @@ import { listTvLayoutProfiles, type TvLayoutProfileSummary } from "@/features/la
 import { IndicatorThresholdProvider } from "@/features/indicator-thresholds/provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { hasManagementAccess } from "@/lib/auth/roles";
+import { headers } from "next/headers";
+import { isLocalDevBypass } from "@/lib/auth/dev-login";
 
 export default async function TvLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await requireSession();
   const canManage = hasManagementAccess(session.user.role);
+  const localBypass = isLocalDevBypass((await headers()).get("host"));
   let profiles: TvLayoutProfileSummary[] | null = [];
   try {
     profiles = await listTvLayoutProfiles();
@@ -22,7 +25,7 @@ export default async function TvLayout({ children }: Readonly<{ children: React.
       <IndicatorThresholdProvider>
         <QueryProvider>
           <div className="dashboard-shell tv-shell">
-            <Topbar mode="tv" name={session.user.name} email={session.user.email!} canManage={canManage} profiles={profiles} />
+            <Topbar mode="tv" name={session.user.name} email={session.user.email!} canManage={canManage} profiles={profiles} localBypass={localBypass} />
             {children}
             <CriticalAlerts />
           </div>

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: "Dashboard operasional plant Nexus"
 };
 
-const themeScript = `try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")==="light"?"light":"dark";document.documentElement.classList.add(t)}catch(e){document.documentElement.classList.add("dark")}`;
+const themeScript = `try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")==="light"?"light":"dark";document.documentElement.classList.add(t)}catch(e){console.error("[error] Browser: gagal membaca tema tersimpan");document.documentElement.classList.add("dark")}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

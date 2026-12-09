@@ -22,11 +22,17 @@ Widget yang hanya merangkai komponen bersama (mis. daftar bulanan `MonthlyListWi
 
 ## Panel listrik Travo
 
-Tab Ops. Eng memiliki empat slide **Panel Listrik · Per Fasa** untuk Travo 1–4. Tiap slide mempertahankan enam widget dan susunan fase yang sama: Fasa 1/L1, Fasa 2/L2, Fasa 3/L3, Arus Fasa, Tegangan Fasa, dan Cos Total. Sumbernya mengambil port dari `tcp_configs.listenerApiPort` untuk `tipe = 'TRAVO'` lalu membaca `/travo` Plant Vision. Nilai widget berasal dari `processedWeight`; detail tiap widget menampilkan nilai mentah `rawWeight` dan nilai terolah. Data diperbarui setiap 5 detik dan ditandai usang bila timestamp API lebih dari 30 detik. Grafik realtime memakai data dalam jendela bergulir maksimal 12 jam.
+Tab Ops. Eng memiliki empat slide **Panel Listrik · Per Fasa** untuk Travo 1–4. Tiap slide mempertahankan enam widget dan susunan fase yang sama: Fasa 1/L1, Fasa 2/L2, Fasa 3/L3, Arus Fasa, Tegangan Fasa, dan Cos Total. Sumbernya mengambil port dari `tcp_configs.listenerApiPort` untuk `tipe = 'TRAVO'` lalu membaca `/travo` Plant Vision dengan timeout 15 detik. Nilai widget berasal dari `processedWeight`; detail tiap widget menampilkan nilai mentah `rawWeight` dan nilai terolah. Data diperbarui setiap 5 detik dan ditandai usang bila timestamp API lebih dari 30 detik. Grafik realtime memakai data dalam jendela bergulir maksimal 12 jam.
 
 Slide TV dan Analitik membagikan nomor Travo melalui `TravoSlideProvider`; implementasi visual tetap menggunakan widget fasa bersama di `_shared/phase-monitor.tsx`. Widget fase yang ditampilkan di luar slide Travo tetap memakai simulator `mocks/ops-eng/live.ts`.
 
 Setiap slide juga memuat widget energi (`energy`, `pt`, `pft`, `freq`, `dem`) dan ringkasan sistem (`Zpt`, `Zqt`, `Zst`, `imbalance`). Kartu setiap fase menampilkan `kw`, `pf`, dan `vl` (Q fase dalam kvar); mapping `vl` didasarkan pada kesesuaian jumlah ketiga fase dengan `Zqt` dalam contoh API dan perlu dikonfirmasi terhadap dokumentasi sumber. Data yang dipakai tetap `processedWeight`.
+
+## Production & Packaging
+
+Layout bawaan menampilkan lima slide, masing-masing berisi empat reaktor. Sensor dipetakan melalui `tcp_configs.reactorId` dan `tipe`; VAM dan CATALYST menggunakan `/weight` pada `listenerApiPort`. Suhu menggunakan sampel TEMP terbaru di `weight_logs` (`machine_id = tcp_configs.id`). Timestamp database diasumsikan Asia/Jakarta. Usia data diukur terhadap waktu server; VAM dan CATALYST ditandai usang setelah 30 detik, sedangkan TEMP setelah 90 detik karena sampel database saat ini tercatat setiap 60 detik. Sensor yang tidak dikonfigurasi atau gagal dibaca tidak dianggap bernilai nol.
+
+Grafik menampilkan rata-rata sampel database per lima menit untuk 12 jam terakhir dan diperbarui setiap lima menit; pembacaan terbaru yang masih segar ditambahkan ke grafik. Query riwayat menggunakan indeks `weight_logs.timestamp` yang sudah tersedia. Nilai terkini diperbarui setiap 10 detik ketika widget terlihat; suhu mengikuti interval pencatatan sumber. Rate ditampilkan sebagai `0.0` sampai sumbernya tersedia; nama produk dan nomor batch belum tersedia. Preset dan layout TV yang sudah tersimpan tidak diubah otomatis; pilih layout bawaan atau edit preset untuk memakai widget baru.
 
 ## Membuat widget baru
 
@@ -49,4 +55,4 @@ Susunan slide kini disimpan di MySQL/MariaDB (Prisma) dan diedit lewat UI: **Ana
 
 - Model: tiap slide = grid 12 kolom � 1-6 baris; widget punya lebar (� ? � ? Penuh) dan tinggi (baris). Ruang kosong diisi widget berikutnya (dense); layout yang tidak muat ditolak.
 - Setup DB: isi `DATABASE_URL` MySQL di `.env.local`, lalu `pnpm db:migrate` (`pnpm db:deploy` di server).
-- Koneksi MySQL memakai `connectTimeout=5000` ms bila tidak ditentukan di `DATABASE_URL`; parameter URL yang ditentukan sendiri tetap dipakai. Pool tetap melaporkan kegagalan jika server atau jaringan tidak terjangkau.
+- Koneksi MySQL memakai `connectTimeout=15000` ms dan `acquireTimeout=20000` ms bila tidak ditentukan di `DATABASE_URL`; parameter URL yang ditentukan sendiri tetap dipakai. Driver membatasi `connectTimeout` pada nilai `acquireTimeout` jika yang terakhir lebih kecil, jadi sesuaikan keduanya bila diperlukan. Pool tetap melaporkan kegagalan jika server atau jaringan tidak terjangkau.

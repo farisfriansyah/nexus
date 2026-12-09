@@ -6,7 +6,11 @@ const mocks = vi.hoisted(() => ({
   states: new Map<string, { critical: boolean; awaitingNormal: boolean; observedAt: Date }>(),
   logs: [] as { action: string; target: string; details: { status: string } }[],
   failures: [] as Error[],
-  attempts: 0
+  attempts: 0,
+  writes: 0,
+  reads: 0,
+  auditBatches: 0,
+  auditFailure: null as Error | null
 }));
 
 vi.mock("@/features/indicator-thresholds/store", async () => {
@@ -20,19 +24,43 @@ vi.mock("@/lib/db", () => ({
       mocks.attempts += 1;
       const error = mocks.failures.shift();
       if (error) throw error;
-      return run({
-      $executeRaw: async (_query: TemplateStringsArray, unit: number, key: string, initial: Date) => {
-        const id = `${unit}:${key}`;
-        if (!mocks.states.has(id)) mocks.states.set(id, { critical: false, awaitingNormal: false, observedAt: initial });
-      },
-      $queryRaw: async (_query: TemplateStringsArray, unit: number, key: string) => [mocks.states.get(`${unit}:${key}`)],
-      travoAlertState: {
-        update: async ({ where, data }: { where: { unit_key: { unit: number; key: string } }; data: { critical: boolean; awaitingNormal: boolean; observedAt: Date } }) => {
-          mocks.states.set(`${where.unit_key.unit}:${where.unit_key.key}`, data);
+      const previousStates = new Map(mocks.states);
+      const previousLogCount = mocks.logs.length;
+      try {
+        return await run({
+      $executeRaw: async (query: TemplateStringsArray, rows: { values: unknown[] }) => {
+        mocks.writes += 1;
+        const update = query.join("").includes("critical = VALUES(critical)");
+        const stride = update ? 5 : 3;
+        for (let index = 0; index < rows.values.length; index += stride) {
+          const unit = rows.values[index] as number;
+          const key = rows.values[index + 1] as string;
+          const id = `${unit}:${key}`;
+          if (update) {
+            mocks.states.set(id, { critical: rows.values[index + 2] as boolean, awaitingNormal: rows.values[index + 3] as boolean, observedAt: rows.values[index + 4] as Date });
+          } else if (!mocks.states.has(id)) {
+            mocks.states.set(id, { critical: false, awaitingNormal: false, observedAt: rows.values[index + 2] as Date });
+          }
         }
       },
-      auditLog: { create: async ({ data }: { data: typeof mocks.logs[number] }) => { mocks.logs.push(data); } }
-      });
+      $queryRaw: async (_query: TemplateStringsArray, unit: number, keys: { values: string[] }) => {
+        mocks.reads += 1;
+        return keys.values.map((key) => ({ key, ...mocks.states.get(`${unit}:${key}`) }));
+      },
+      auditLog: {
+        createMany: async ({ data }: { data: typeof mocks.logs }) => {
+          mocks.auditBatches += 1;
+          if (mocks.auditFailure) throw mocks.auditFailure;
+          mocks.logs.push(...data);
+        }
+      },
+        });
+      } catch (error) {
+        mocks.states.clear();
+        previousStates.forEach((value, key) => mocks.states.set(key, value));
+        mocks.logs.length = previousLogCount;
+        throw error;
+      }
     }
   })
 }));
@@ -55,6 +83,32 @@ describe("Travo alert audit", () => {
     mocks.logs.length = 0;
     mocks.failures.length = 0;
     mocks.attempts = 0;
+    mocks.writes = 0;
+    mocks.reads = 0;
+    mocks.auditBatches = 0;
+    mocks.auditFailure = null;
+  });
+
+  it("batches all indicators and transitions into a few database operations", async () => {
+    const time = Date.parse("2026-11-20T06:00:00Z");
+    const reading = payload(1, 224, new Date(time).toISOString());
+    reading.processedWeight.l2.v = 224;
+    await recordTravoAlertTransitions(reading, time);
+    expect(mocks.writes).toBe(2);
+    expect(mocks.reads).toBe(1);
+    expect(mocks.auditBatches).toBe(1);
+    expect(mocks.logs.filter(({ action }) => action === "alert.critical").map(({ target }) => target)).toEqual(expect.arrayContaining([
+      "travo:1:panel.phase.r.voltage", "travo:1:panel.phase.s.voltage"
+    ]));
+  });
+
+  it("rolls back states when writing the batch of alerts fails", async () => {
+    const time = Date.parse("2026-11-20T06:00:00Z");
+    const failure = new Error("audit write failed");
+    mocks.auditFailure = failure;
+    await expect(recordTravoAlertTransitions(payload(1, 224, new Date(time).toISOString()), time)).rejects.toBe(failure);
+    expect(mocks.states.size).toBe(0);
+    expect(mocks.logs).toHaveLength(0);
   });
 
   it("records transitions once per unit, including return to warning and re-entry", async () => {

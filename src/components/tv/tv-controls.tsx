@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Maximize, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/features/preferences/preferences-provider";
+import { logError } from "@/lib/error-log";
 
 export function TvControls({
   selected, slideCount, progress, paused, onTogglePause, onSelect
@@ -27,17 +28,17 @@ export function TvControls({
     const requestLock = () => {
       if (document.visibilityState !== "visible") return;
       void navigator.wakeLock.request("screen").then((requested) => { lock = requested; })
-        .catch(() => undefined);
+        .catch((error: unknown) => logError("Browser: gagal mengaktifkan wake lock", error));
     };
     const visibility = () => {
       if (document.visibilityState === "visible") requestLock();
-      else if (lock && !lock.released) void lock.release().catch(() => undefined);
+      else if (lock && !lock.released) void lock.release().catch((error: unknown) => logError("Browser: gagal melepas wake lock", error));
     };
     requestLock();
     document.addEventListener("visibilitychange", visibility);
     return () => {
       document.removeEventListener("visibilitychange", visibility);
-      if (lock && !lock.released) void lock.release().catch(() => undefined);
+      if (lock && !lock.released) void lock.release().catch((error: unknown) => logError("Browser: gagal melepas wake lock", error));
     };
   }, [wakeSupported]);
 

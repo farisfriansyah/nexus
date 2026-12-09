@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useLiveStream } from "@/lib/sse/use-live-stream";
 import { TravoSlideProvider } from "@/features/travo/provider";
 import { mountedSlideIndices } from "@/components/tv/slide-window";
+import { logError } from "@/lib/error-log";
 
 const NO_HIDDEN: string[] = [];
 
@@ -69,8 +70,8 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
     try {
       emblaApi.reInit();
       emblaApi.scrollTo(0, true);
-    } catch {
-      // viewport belum siap; Embla akan diinisialisasi ulang pada render berikutnya
+    } catch (error) {
+      logError("Browser: gagal menginisialisasi slide TV", error);
     }
   }, [emblaApi, slides.length]);
 
@@ -145,10 +146,14 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
             router.replace(`${pathname}${url.search}`);
             return null;
           }
-          return response.ok ? response.json() : null;
+          if (!response.ok) {
+            logError(`Browser: gagal memeriksa layout TV (HTTP ${response.status})`, new Error());
+            return null;
+          }
+          return response.json();
         })
         .then((loaded: { layout?: TabLayout } | null) => { if (loaded?.layout && JSON.stringify(loaded.layout.slides) !== layoutKey) router.refresh(); })
-        .catch(() => undefined);
+        .catch((error: unknown) => logError("Browser: gagal memeriksa layout TV", error));
     }, 30_000);
     return () => window.clearInterval(timer);
   }, [tab, profileId, layoutKey, pathname, router]);

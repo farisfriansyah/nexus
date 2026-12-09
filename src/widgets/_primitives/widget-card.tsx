@@ -11,6 +11,7 @@ import { useCanManage } from "@/features/preferences/preferences-provider";
 import { IndicatorThresholdEditor, type ApiIndicatorRecord } from "@/components/widgets/indicator-threshold-editor";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, StatusIcon } from "./status";
+import { logError } from "@/lib/error-log";
 
 export type ForcedState = "loading" | "error" | null;
 export const ForcedStateContext = createContext<ForcedState>(null);
@@ -74,6 +75,7 @@ export function WidgetCard({ mode, title, subtitle, status, showBadge = false, l
       setThresholdRecords(body.indicators.filter((entry) => indicatorKeys.includes(entry.key)));
       setThresholdRequestId((current) => current + 1);
     } catch (loadError) {
+      logError("Browser: gagal memuat pengaturan indikator", loadError);
       setThresholdError(loadError instanceof Error ? loadError.message : "Gagal memuat ambang indikator");
     } finally {
       setThresholdLoading(false);

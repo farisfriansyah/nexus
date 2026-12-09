@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { getWidget, widgetsForTab } from "@/features/widgets-registry/registry";
 import { packSlide } from "@/features/layout/resolver";
 import { MAX_ROWS, WIDTH_PRESETS, type LayoutItem, type Slide, type TabLayout } from "@/features/layout/schema";
+import { logError } from "@/lib/error-log";
 import "./layout-editor.css";
 
 type Source = "default" | "published" | "draft";
@@ -150,6 +151,7 @@ export function LayoutEditor({ tab, tabLabel, initial, profileId, profileName }:
       setDirty(false);
       setNotice({ kind: "ok", text: profileId ? "Layout preset tersimpan. TV akan memuat ulang otomatis." : publish ? "Layout diterapkan. TV akan memuat ulang otomatis." : "Draft tersimpan." });
     } catch (error) {
+      logError("Browser: gagal menyimpan layout", error);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Gagal menyimpan" });
     } finally {
       setBusy(false);
@@ -169,6 +171,7 @@ export function LayoutEditor({ tab, tabLabel, initial, profileId, profileName }:
       setIndex(0);
       setNotice({ kind: "ok", text: "Layout dikembalikan ke bawaan." });
     } catch (error) {
+      logError("Browser: gagal mereset layout", error);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Gagal reset" });
     } finally {
       setBusy(false);

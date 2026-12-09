@@ -2,6 +2,7 @@ import type { TabLayout } from "@/features/layout/schema";
 import { tabs } from "@/config/tabs";
 import { legacyToGrid, type LegacyLayout } from "@/config/layouts/legacy";
 import { opsEngLayout } from "@/widgets/ops-eng/layout";
+import { productionSlides } from "@/features/production/config";
 
 const baseLayouts: Record<string, LegacyLayout> = {
   "plant-kpi": {
@@ -19,16 +20,18 @@ const baseLayouts: Record<string, LegacyLayout> = {
   },
   "produksi-packing": {
     tab: "produksi-packing",
-    slides: [
-      { id: "production", title: "Produksi", rows: [
-        { id: "main", height: 2, columns: [{ id: "production-output", widgetId: "production-output", span: 2 }, { id: "plan-vs-actual", widgetId: "plan-vs-actual" }] },
-        { id: "lines", height: 1, columns: [{ id: "line-a", widgetId: "line-a" }, { id: "line-b", widgetId: "line-b" }, { id: "line-c", widgetId: "line-c" }] }
-      ] },
-      { id: "packing", title: "Packing", rows: [
-        { id: "packing-main", height: 1, columns: [{ id: "packing-output", widgetId: "packing-output" }, { id: "packing-plan", widgetId: "packing-plan" }] },
-        { id: "packing-detail", height: 1, columns: [{ id: "packing-line-1", widgetId: "packing-line-1" }, { id: "packing-line-2", widgetId: "packing-line-2" }, { id: "packing-line-3", widgetId: "packing-line-3" }, { id: "packing-line-4", widgetId: "packing-line-4" }] }
-      ] }
-    ]
+    slides: productionSlides.map((reactors, index) => ({
+      id: `production-${index + 1}`,
+      title: `Production & Packaging ${index + 1}`,
+      rows: [0, 1].map((row) => ({
+        id: `row-${row + 1}`,
+        height: 1,
+        columns: reactors.slice(row * 2, row * 2 + 2).map((reactor) => ({
+          id: `production-${reactor.toLowerCase()}`,
+          widgetId: `production-${reactor.toLowerCase()}`
+        }))
+      }))
+    }))
   },
   "ops-eng": opsEngLayout,
   reserved: {

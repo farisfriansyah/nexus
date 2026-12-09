@@ -1,5 +1,6 @@
 import { createTvLayoutProfile, listTvLayoutProfiles } from "@/features/layout/store";
 import { requireManagementAccess, requireSession } from "@/lib/auth/session";
+import { logError } from "@/lib/error-log";
 
 const noStore = { "Cache-Control": "no-store" };
 
@@ -7,7 +8,8 @@ export async function GET() {
   await requireSession();
   try {
     return Response.json(await listTvLayoutProfiles(), { headers: noStore });
-  } catch {
+  } catch (error) {
+    logError("Server: gagal memuat preset layout", error);
     return Response.json({ error: "Database tidak terjangkau" }, { status: 503, headers: noStore });
   }
 }

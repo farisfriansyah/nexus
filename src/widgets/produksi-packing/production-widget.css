@@ -1,0 +1,13 @@
+.production-widget { height: 100%; min-height: 0; }
+.production-content { display: flex; flex-direction: column; min-height: 0; gap: .35rem; }
+.production-meta { display: flex; flex-wrap: wrap; gap: .3rem 1rem; color: var(--app-muted); font-size: .8em; }
+.production-history-label { color: var(--app-muted); font-size: .8em; }
+.production-chart { flex: 1; min-height: 80px; }
+.production-chart .apex-chart { height: 100%; }
+.production-chart p { color: var(--status-critical); }
+.production-readings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.production-readings > div { display: flex; flex-wrap: wrap; gap: .1rem .35rem; align-items: baseline; }
+.production-readings strong { font-size: 1.15em; }
+.production-readings small { flex-basis: 100%; color: var(--app-muted); }
+.wx-analytic .production-chart { height: 220px; }
+@media (max-width: 600px) { .production-readings { grid-template-columns: 1fr; } }

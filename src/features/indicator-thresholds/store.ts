@@ -4,6 +4,7 @@ import { bandDefSchema, type BandDef } from "@/widgets/ops-eng/schemas";
 import type { Prisma } from "@/generated/prisma/client";
 import { validateIndicatorBands } from "./schema";
 import { writeAudit } from "@/lib/audit";
+import { logError } from "@/lib/error-log";
 
 export type IndicatorThresholdRecord = {
   key: string;
@@ -67,6 +68,7 @@ export async function listIndicatorThresholds(): Promise<IndicatorThresholdRecor
       return records;
     } catch (error) {
       if (cache.records.length) {
+        logError("Server: gagal memperbarui ambang indikator, menggunakan cache", error);
         cache.expiresAt = Date.now() + CACHE_TTL_MS;
         return cache.records;
       }

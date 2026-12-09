@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { applyIndicatorThresholds } from "@/features/indicator-thresholds/runtime";
 import { validateIndicatorBands } from "@/features/indicator-thresholds/schema";
 import type { BandDef } from "@/widgets/ops-eng/schemas";
+import { logError } from "@/lib/error-log";
 
 type EditableBand = { status: BandDef["status"]; min: string; max: string; minInclusive: boolean; maxInclusive: boolean };
 type IndicatorRecord = { key: string; bands: EditableBand[]; name: string; unit: string; decimals: number };
@@ -114,6 +115,7 @@ export function IndicatorThresholdEditor({ initialRecords }: { initialRecords: A
       applyIndicatorThresholds([{ key: saved.key, bands: saved.bands }]);
       setNotice({ kind: "ok", text: `Ambang ${saved.name} tersimpan.` });
     } catch (saveError) {
+      logError("Browser: gagal menyimpan ambang indikator", saveError);
       setNotice({ kind: "error", text: saveError instanceof Error ? saveError.message : "Gagal menyimpan ambang indikator" });
     } finally {
       setSavingKey(null);

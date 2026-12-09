@@ -2,10 +2,14 @@ import { signIn } from "@/auth";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Factory, ShieldAlert } from "lucide-react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { isLocalDevBypass } from "@/lib/auth/dev-login";
 
 type LoginPageProps = { searchParams: Promise<{ error?: string }> };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  if (isLocalDevBypass((await headers()).get("host"))) redirect("/");
   const { error } = await searchParams;
   return (
     <main className="login-page">

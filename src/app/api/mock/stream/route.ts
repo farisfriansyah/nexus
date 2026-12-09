@@ -42,7 +42,15 @@ export async function GET(request: Request) {
       }
       heartbeat();
       timer = setInterval(heartbeat, 15_000);
-      closer = setTimeout(stop, 5 * 60_000);
+      closer = setTimeout(() => {
+        try {
+          controller.enqueue(encoder.encode("event: reconnect\ndata: {}\n\n"));
+        } catch {
+          stop();
+          return;
+        }
+        stop();
+      }, 5 * 60_000);
     },
     cancel() {
       closed = true;

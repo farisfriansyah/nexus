@@ -49,7 +49,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
       headers: { accept: "application/json" },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(8_000)
+      signal: AbortSignal.timeout(15_000)
     });
   } catch (error) {
     console.error(`[travo] Gagal menghubungi API untuk Travo ${unit} port ${port}`, error);

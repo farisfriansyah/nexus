@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { logError } from "@/lib/error-log";
 
 export function useLiveStream(source: string) {
   const [connected, setConnected] = useState(false);
@@ -12,25 +13,54 @@ export function useLiveStream(source: string) {
     let pollTimer = 0;
     let attempt = 0;
     let disposed = false;
+    let streamFailureLogged = false;
+    let heartbeatFailureLogged = false;
+
+    const reportHeartbeatFailure = (context: string, error: unknown) => {
+      if (disposed || heartbeatFailureLogged) return;
+      heartbeatFailureLogged = true;
+      logError(context, error);
+    };
 
     const poll = () => {
       if (disposed) return;
       const heartbeatUrl = source.replace(/\/stream$/, "/heartbeat");
       pollTimer = window.setInterval(() => {
         void fetch(heartbeatUrl)
-          .then((response) => { setConnected(response.ok); if (response.ok) setLastEventAt(Date.now()); })
-          .catch(() => setConnected(false));
+          .then((response) => {
+            setConnected(response.ok);
+            if (response.ok) { heartbeatFailureLogged = false; setLastEventAt(Date.now()); }
+            else reportHeartbeatFailure(`Browser: heartbeat gagal (HTTP ${response.status})`, new Error());
+          })
+          .catch((error: unknown) => { reportHeartbeatFailure("Browser: heartbeat tidak dapat dihubungi", error); setConnected(false); });
       }, Math.min(30_000, 2_000 * 2 ** Math.min(attempt, 4)));
     };
 
     const connect = () => {
       if (disposed) return;
-      eventSource = new EventSource(source);
-      eventSource.onopen = () => { attempt = 0; setConnected(true); window.clearInterval(pollTimer); };
-      eventSource.onmessage = () => { setConnected(true); setLastEventAt(Date.now()); };
-      eventSource.onerror = () => {
+      const stream = new EventSource(source);
+      eventSource = stream;
+      stream.onopen = () => {
+        attempt = 0;
+        streamFailureLogged = false;
+        setConnected(true);
+        window.clearInterval(pollTimer);
+        pollTimer = 0;
+      };
+      stream.onmessage = () => { setConnected(true); setLastEventAt(Date.now()); };
+      stream.addEventListener("reconnect", () => {
+        if (disposed || eventSource !== stream) return;
+        stream.close();
+        connect();
+      });
+      stream.onerror = () => {
+        if (disposed || eventSource !== stream) return;
+        if (!streamFailureLogged) {
+          streamFailureLogged = true;
+          logError("Browser: stream terputus, mencoba menyambung ulang", new Error());
+        }
         setConnected(false);
-        eventSource?.close();
+        stream.close();
         attempt += 1;
         const delay = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
         reconnectTimer = window.setTimeout(connect, delay);

@@ -28,7 +28,7 @@ Untuk menghasilkan secret lokal: `npx auth secret` atau buat nilai acak minimal 
 
 Pembatasan domain diperiksa server-side di callback Auth.js: email harus terverifikasi, domain harus cocok persis tanpa membedakan kapital, dan klaim `hd` jika diberikan harus cocok. `hd` yang dikirim saat authorize hanyalah petunjuk UI, bukan kontrol keamanan.
 
-Halaman login menggunakan Google OAuth. Bypass login pengembangan tidak ditampilkan dan tidak aktif di production, meskipun `AUTH_DEV_LOGIN=1`.
+Halaman login menggunakan Google OAuth. `pnpm dev` dan `npm run dev` hanya mendengarkan `127.0.0.1` dan otomatis menggunakan sesi lokal ber-role `dev`, tanpa login Google. Hentikan server untuk menonaktifkannya; pengguna lain di komputer yang sama juga dapat mengaksesnya. Perubahan data tetap memakai database yang dikonfigurasi, sehingga jangan gunakan database bersama jika perubahan tersebut tidak diinginkan. Bypass ini tidak mencatat login individual dan tidak aktif di production. Jangan mengatur `AUTH_LOCAL_BYPASS` secara manual atau menjalankan server bypass melalui jaringan.
 
 ## Konfigurasi
 
@@ -47,6 +47,10 @@ Role login dibaca dari kolom `users.email` dan `users.role` berdasarkan email Go
 
 Route privat memeriksa sesi di proxy, server layout, serta handler yang memerlukan autentikasi. Route API backend sebaiknya menggunakan `requireSession()` di setiap handler.
 
+## Log error
+
+Error server yang tidak tertangani dan kegagalan operasi yang ditangani dicatat di konsol proses server; untuk service systemd lihat `journalctl -u nexus -f`. Error browser dicatat di konsol DevTools browser, termasuk kegagalan query/mutasi dan error yang tidak tertangani; log browser tidak dikirim ke server. Logger baru menyertakan waktu UTC, konteks, jenis error, serta kode atau digest jika tersedia, tanpa body, header, query string, pesan error, atau stack. Log lama dan log bawaan framework masih dapat memuat detail error, sehingga aksesnya harus dibatasi dan isinya diperiksa sebelum dibagikan. Log konsol tidak menyediakan penyimpanan atau riwayat tersendiri, dan tidak menjamin penangkapan setiap kegagalan browser atau jaringan.
+
 ## Riwayat login
 
 Login Google dan login pengembangan yang berhasil dicatat dalam tabel `LoginLog`: email, nama, role, metode login, user-agent, dan waktu pencatatan database. Token dan kredensial tidak disimpan. Kegagalan menyimpan log dicatat pada log server dan tidak memblokir login; akses tabel perlu dibatasi karena memuat data pengguna. Jalankan `pnpm db:deploy` pada database deployment untuk menerapkan migrasi sebelum memakai fitur ini.
@@ -54,6 +58,8 @@ Login Google dan login pengembangan yang berhasil dicatat dalam tabel `LoginLog`
 Tabel `AuditLog` mencatat perubahan ambang (nilai sebelum dan sesudah), perubahan layout/preset, penolakan domain atau akses, kegagalan callback Google, serta transisi alert Travo ke bahaya, keluar dari bahaya, dan kembali normal. Alert dinilai dari pembacaan aktual yang valid ketika dashboard aktif; tidak ada pemantauan ketika seluruh dashboard tertutup. Data usang atau tidak tersedia tidak dianggap sebagai pemulihan. `TravoAlertState` menyimpan status terakhir untuk mencegah duplikasi antar-dashboard. Waktu pada data alert adalah timestamp sumber, sedangkan `createdAt` adalah waktu pencatatan database.
 
 Jika terjadi deadlock database, pencatatan alert dicoba ulang maksimal dua kali; kegagalan setelah percobaan ulang dicatat pada log server.
+
+Pencatatan seluruh indikator satu Travo digabung dalam satu transaksi untuk mengurangi query berurutan. Transaksi menunggu koneksi maksimal 10 detik dan memiliki timeout 15 detik; gangguan database tetap dicatat di log server.
 
 Log yang berusia lebih dari satu tahun dihapus otomatis paling sering sekali sehari saat aplikasi menerima data Travo; jika dashboard tidak aktif, pembersihan tertunda sampai data berikutnya diterima. Batasi akses database ke tabel log karena mengandung data pengguna.
 
@@ -75,7 +81,7 @@ Admin dapat membuka **Preset layout** dari navbar TV untuk membuat, mengganti na
 
 - Tab tunggal dikonfigurasi pada `src/config/tabs.ts`; seed layout TV/Analitik berupa data bertipe dan divalidasi Zod.
 - Preferensi lokal disimpan per email/perangkat lewat repository versioned dengan migrasi. Implementasi repository API dapat menggantikan local storage.
-- Route `/api/mock/stream` mengirim heartbeat SSE; belum mengandung metrik bisnis.
+- Route `/api/mock/stream` mengirim heartbeat SSE; belum mengandung metrik bisnis. Stream diperbarui setiap lima menit secara terjadwal tanpa dianggap sebagai error; gangguan koneksi dan kegagalan heartbeat tetap dicatat di konsol browser.
 - `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm test:e2e`, dan `pnpm build`.
 - Playwright menggunakan sesi viewer tiruan yang hanya aktif pada environment non-production melalui `AUTH_E2E_BYPASS`; jangan set variabel ini di deployment. Validasi Google OAuth live tetap perlu kredensial dan diuji manual di environment terkonfigurasi.
 

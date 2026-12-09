@@ -6,6 +6,7 @@ import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { tabs } from "@/config/tabs";
 import type { TvLayoutProfileSummary } from "@/features/layout/store";
+import { logError } from "@/lib/error-log";
 import "./layout-editor.css";
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
@@ -39,6 +40,7 @@ export function TvLayoutProfiles({ initialProfiles, loadError }: { initialProfil
       setName("");
       setNotice({ kind: "ok", text: "Preset berhasil dibuat dari layout TV yang sedang diterbitkan." });
     } catch (error) {
+      logError("Browser: gagal membuat preset", error);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Gagal membuat preset" });
     } finally {
       setBusy(false);
@@ -54,6 +56,7 @@ export function TvLayoutProfiles({ initialProfiles, loadError }: { initialProfil
       setEditingId(null);
       setNotice({ kind: "ok", text: "Nama preset diperbarui." });
     } catch (error) {
+      logError("Browser: gagal mengganti nama preset", error);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Gagal mengganti nama preset" });
     } finally {
       setBusy(false);
@@ -69,6 +72,7 @@ export function TvLayoutProfiles({ initialProfiles, loadError }: { initialProfil
       setProfiles((current) => current.filter((entry) => entry.id !== profile.id));
       setNotice({ kind: "ok", text: `Preset "${profile.name}" dihapus.` });
     } catch (error) {
+      logError("Browser: gagal menghapus preset", error);
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Gagal menghapus preset" });
     } finally {
       setBusy(false);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { migratePreferences, PREFERENCES_VERSION, createPreferencesStore } from "../../src/features/preferences/store";
 
 describe("preferences", () => {
@@ -28,5 +28,18 @@ describe("preferences", () => {
     expect(migrated.hiddenTv).toEqual({ a: ["oee"] });
     expect(migrated.hiddenAnalytic).toEqual({});
     expect(migrated.email).toBe("user@mikatasa.com");
+  });
+  it("reports corrupt saved preferences without exposing storage keys", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("window", { localStorage: { getItem: () => "not json" } });
+    try {
+      const store = createPreferencesStore("user@mikatasa.com");
+      expect(store.getState().autoplay).toBe(true);
+      expect(log).toHaveBeenCalledOnce();
+      expect(JSON.stringify(log.mock.calls)).not.toContain("user@mikatasa.com");
+    } finally {
+      vi.unstubAllGlobals();
+      log.mockRestore();
+    }
   });
 });

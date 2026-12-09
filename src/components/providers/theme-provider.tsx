@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import { THEME_STORAGE_KEY } from "@/lib/theme";
+import { logError } from "@/lib/error-log";
 
 export type Theme = "dark" | "light";
 
@@ -27,7 +28,7 @@ export function ThemeProvider({ children }: Readonly<{ children: ReactNode }>) {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const setTheme = useCallback((next: Theme) => {
-    try { window.localStorage.setItem(THEME_STORAGE_KEY, next); } catch { /* storage unavailable */ }
+    try { window.localStorage.setItem(THEME_STORAGE_KEY, next); } catch (error) { logError("Browser: gagal menyimpan tema", error); }
     applyTheme(next);
   }, []);
 

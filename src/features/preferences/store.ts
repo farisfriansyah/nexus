@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { LocalStoragePreferencesRepository } from "@/features/preferences/repository";
+import { logError } from "@/lib/error-log";
 
 export const PREFERENCES_VERSION = 2;
 const STORAGE_PREFIX = "nexus-preferences";
@@ -75,6 +76,9 @@ export function createPreferencesStore(email: string) {
       name: storageKey,
       version: PREFERENCES_VERSION,
       storage: createJSONStorage(() => typeof window === "undefined" ? noopStorage : repositoryStorage),
+      onRehydrateStorage: () => (_state, error) => {
+        if (error) logError("Browser: gagal memuat preferensi tersimpan", error);
+      },
       migrate: (persisted, version) => migratePreferences(persisted, version, email),
       partialize: (state) => ({
         email: state.email,
