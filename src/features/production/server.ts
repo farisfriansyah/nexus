@@ -85,7 +85,7 @@ export async function getProductionHistory(): Promise<ProductionHistory> {
       GROUP BY UPPER(reactorId), UPPER(tipe)
       HAVING COUNT(*) = 1
     ) c ON w.machine_id = c.id
-    WHERE w.timestamp >= DATE_SUB(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+07:00'), INTERVAL 12 HOUR)
+    WHERE w.timestamp >= DATE_SUB(CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+07:00'), INTERVAL 3 HOUR)
       AND w.timestamp <= CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+07:00')
     GROUP BY c.reactorId, c.tipe, bucket ORDER BY bucket
   `;

@@ -67,7 +67,13 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
     fill: { opacity: 1 },
     markers: { size: 0, hover: { size: 0 } },
     dataLabels: { enabled: false },
-    xaxis: { type: "datetime", labels: { formatter: (_value, timestamp) => formatProductionAxisTime(timestamp) }, tickAmount: 4 },
+    xaxis: {
+      type: "datetime",
+      min: Number.isFinite(serverTime) ? serverTime - 3 * 60 * 60_000 : undefined,
+      max: Number.isFinite(serverTime) ? serverTime : undefined,
+      labels: { formatter: (_value, timestamp) => formatProductionAxisTime(timestamp) },
+      tickAmount: 4
+    },
     yaxis: [
       { seriesName: ["VAM", "Catalyst"], title: { text: "Berat (kg)" }, labels: { formatter: (value) => value.toFixed(0) } },
       { seriesName: "Temp", opposite: true, title: { text: "Suhu (°C)" }, labels: { formatter: (value) => value.toFixed(0) } }
@@ -83,11 +89,11 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
         loading={visible && live.isLoading} error={live.isError ? live.error.message : null} onRetry={() => void live.refetch()}>
         <div className="production-content">
           <div className="production-meta"><span>Product Name: Tidak tersedia</span><span>Batch Number: Tidak tersedia</span></div>
-          <div className="production-history-label">Riwayat 12 jam · rata-rata 5 menit</div>
+          <div className="production-history-label">Riwayat 3 jam · rata-rata 5 menit</div>
           <div className="production-chart">
             {history.isError ? <p role="alert">Riwayat tidak dapat dimuat. <button type="button" onClick={(event) => { event.stopPropagation(); void history.refetch(); }}>Coba lagi</button></p>
               : history.isLoading && visible ? <p role="status">Memuat riwayat…</p>
-                : visible && <ApexChart type="line" label={`Grafik ${title}, rata-rata lima menit selama 12 jam`} series={series} options={options} />}
+                : visible && <ApexChart type="line" label={`Grafik ${title}, rata-rata lima menit selama 3 jam`} series={series} options={options} />}
           </div>
           <div className="production-readings">
             {productionTypes.map((type) => {

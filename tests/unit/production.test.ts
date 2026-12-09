@@ -70,6 +70,8 @@ describe("production sensors", () => {
       { reactorId: "RB", tipe: "TEMP", bucket: "2026-12-07T10:05:00+07:00", value: null }
     ]);
     expect(await getProductionHistory()).toEqual({ RB: { TEMP: [{ timestamp: "2026-12-07T10:00:00+07:00", value: 40 }] } });
+    expect(mocks.query.mock.calls[0]![0].join("?")).toMatch(/w\.timestamp\s*>=.*INTERVAL 3 HOUR/s);
+    expect(mocks.query.mock.calls[0]![0].join("?")).toMatch(/w\.timestamp\s*<=/);
   });
 
   it("rejects arbitrary reactor identifiers before accessing the database", async () => {

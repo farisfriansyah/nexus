@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { formatProductionAxisTime } from "../../src/features/production/format";
 
 test("shows live production readings and five reactor groups", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const timestamp = new Date().toISOString();
-  const earlier = new Date(Date.now() - 300_000).toISOString();
+  const earlier = new Date(Date.now() - 5 * 60_000).toISOString();
   await page.route("**/api/production/*", (route) => route.fulfill({ json: {
-    serverTime: new Date().toISOString(),
+    serverTime: timestamp,
     readings: { VAM: { value: 12.5, timestamp }, CATALYST: null, TEMP: { value: 42, timestamp } },
     errors: { CATALYST: "Sensor belum tersedia" }
   } }));
@@ -28,19 +29,24 @@ test("shows live production readings and five reactor groups", async ({ page }) 
   await expect(widget.getByText("42,0 °C")).toBeVisible();
   await expect(widget.getByText("Sensor belum tersedia")).toBeVisible();
   await expect(widget.getByText("Rate: 0.0", { exact: true })).toHaveCount(2);
-  await expect(widget.getByRole("img", { name: /Grafik RB/ }).locator("svg.apexcharts-svg")).toBeVisible({ timeout: 15_000 });
+  await expect(widget.getByText("Riwayat 3 jam · rata-rata 5 menit")).toBeVisible();
+  await expect(widget.getByRole("img", { name: "Grafik RB, rata-rata lima menit selama 3 jam" }).locator("svg.apexcharts-svg")).toBeVisible({ timeout: 15_000 });
   const paths = widget.locator(".apexcharts-line-series .apexcharts-line");
   await expect(paths).toHaveCount(3);
   for (const [index, color] of ["rgba(0,143,251,1)", "rgba(50,213,131,1)", "rgba(247,55,107,1)"].entries()) {
     await expect(paths.nth(index)).toHaveAttribute("stroke", color);
   }
   const markers = widget.locator(".apexcharts-line-series .apexcharts-marker");
-  await expect(markers).toHaveCount(3);
+  expect(await markers.count()).toBeGreaterThan(0);
   for (const marker of await markers.all()) await expect(marker).toHaveAttribute("default-marker-size", "0");
+  const axisLabels = widget.locator(".apexcharts-xaxis-texts-g .apexcharts-xaxis-label");
+  await expect(axisLabels).toHaveCount(5);
+  await expect(axisLabels.first()).toHaveText(formatProductionAxisTime(Date.parse(timestamp) - 3 * 60 * 60_000));
+  await expect(axisLabels.nth(3)).toHaveText(formatProductionAxisTime(Date.parse(timestamp) - 45 * 60_000));
   const grid = widget.locator(".apexcharts-grid");
   const box = await grid.boundingBox();
   expect(box).not.toBeNull();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.move(box!.x + box!.width * 0.99, box!.y + box!.height / 2);
   await expect(widget.locator(".apexcharts-tooltip-title")).toContainText("WIB");
   expect(errors).toEqual([]);
   await expect(widget.getByText("Product Name: Tidak tersedia")).toBeVisible();
