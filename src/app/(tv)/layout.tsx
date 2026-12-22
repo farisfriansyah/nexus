@@ -18,6 +18,7 @@ export default async function TvLayout({ children }: Readonly<{ children: React.
     profiles = await listTvLayoutProfiles();
   } catch (error) {
     console.error("[tv] Gagal memuat preset layout", error);
+    // null membedakan database gagal dari daftar kosong agar pilihan perangkat tidak dihapus.
     profiles = null;
   }
   return (

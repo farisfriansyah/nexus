@@ -35,6 +35,7 @@ const defaults = (email: string) => ({
 
 export function migratePreferences(persisted: unknown, version: number, email: string): PersistedPreferences {
   if (version < 2) {
+    // Format lama belum memiliki daftar widget Analitik; gunakan nilai bawaan untuk itu.
     const old = persisted as Partial<PreferencesState>;
     return {
       ...defaults(email),
@@ -52,6 +53,7 @@ export function createPreferencesStore(email: string) {
     setItem: () => undefined,
     removeItem: () => undefined
   };
+  // Preferensi dipisah per akun dan perangkat; pengaturan TV dan Analitik tidak saling menimpa.
   const storageKey = `${STORAGE_PREFIX}:${encodeURIComponent(email.toLowerCase())}`;
   const repository = new LocalStoragePreferencesRepository<string>(storageKey);
   const repositoryStorage: StateStorage = {
@@ -75,6 +77,7 @@ export function createPreferencesStore(email: string) {
     {
       name: storageKey,
       version: PREFERENCES_VERSION,
+      // SSR tidak memiliki localStorage; rehidrasi browser memuat pilihan perangkat.
       storage: createJSONStorage(() => typeof window === "undefined" ? noopStorage : repositoryStorage),
       onRehydrateStorage: () => (_state, error) => {
         if (error) logError("Browser: gagal memuat preferensi tersimpan", error);

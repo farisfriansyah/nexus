@@ -16,6 +16,7 @@ export const metadata: Metadata = {
   description: "Dashboard operasional plant Nexus"
 };
 
+// Tema dipasang sebelum hidrasi agar halaman tidak berkedip saat preferensi tersimpan dibaca.
 const themeScript = `try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")==="light"?"light":"dark";document.documentElement.classList.add(t)}catch(e){console.error("[error] Browser: gagal membaca tema tersimpan");document.documentElement.classList.add("dark")}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

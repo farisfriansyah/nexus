@@ -19,6 +19,7 @@ const timeLabel = () => new Date().toLocaleTimeString("id-ID", { hour: "2-digit"
  * setelah keluar dari Critical, lalu kembali Critical.
  */
 export function CriticalAlerts() {
+  // Keempat query aktif di shell, tidak bergantung pada slide yang sedang dipasang.
   const travo1 = useTravoLiveGroup(TRAVO_ALERT_KEYS, 1);
   const travo2 = useTravoLiveGroup(TRAVO_ALERT_KEYS, 2);
   const travo3 = useTravoLiveGroup(TRAVO_ALERT_KEYS, 3);
@@ -34,6 +35,7 @@ export function CriticalAlerts() {
       ...buildCriticalTravoIndicatorAlerts(4, travo4.live.readings, travo4.live.statuses)
     ];
     const criticalIds = new Set(critical.map((unit) => unit.id));
+    // ID tetap dikenal setelah popup ditutup sampai statusnya tidak lagi critical.
     for (const id of known.current) if (!criticalIds.has(id)) known.current.delete(id);
     const fresh = critical.filter((unit) => !known.current.has(unit.id));
     if (!fresh.length) return;

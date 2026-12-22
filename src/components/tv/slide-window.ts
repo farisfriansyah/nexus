@@ -1,5 +1,6 @@
 export const SLIDE_PRELOAD_RADIUS = 3;
 
+/** Pertahankan slide terdekat dan yang terlihat saat transisi, termasuk pada carousel melingkar. */
 export function mountedSlideIndices(count: number, selected: number, visible: readonly number[]): Set<number> {
   const mounted = new Set<number>();
   if (count === 0) return mounted;

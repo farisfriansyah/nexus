@@ -18,6 +18,7 @@ export const ScenarioContext = createContext<Scenario | null>(null);
 export const PeriodContext = createContext<string | null>(null);
 
 const noopSubscribe = () => () => {};
+// Snapshot server memakai skenario default karena query string browser belum tersedia.
 const urlScenario = () => (typeof window === "undefined" ? DEFAULT_SCENARIO : parseScenario(new URLSearchParams(window.location.search).get("scenario")));
 
 export function useScenario(): Scenario {
@@ -35,6 +36,7 @@ export function useEndPeriod(): string {
 
 const datasetCache = new Map<Scenario, { revision: number; dataset: OpsDataset }>();
 export function getDataset(scenario: Scenario): OpsDataset {
+  // Dataset simulasi dibangun ulang jika revisi ambang berubah.
   const revision = getIndicatorThresholdRevision();
   const cached = datasetCache.get(scenario);
   if (cached?.revision === revision) return cached.dataset;
@@ -60,6 +62,10 @@ export interface LiveSnapshot {
 
 const EMPTY: LiveSnapshot = { ready: false, readings: {}, statuses: {}, now: 0 };
 
+/**
+ * Satu store simulasi dibagi oleh semua widget pada skenario yang sama.
+ * Koneksi, timer, dan debounce hanya aktif selama ada subscriber.
+ */
 class LiveStore {
   snapshot: LiveSnapshot = EMPTY;
   private listeners = new Set<() => void>();
@@ -91,6 +97,7 @@ class LiveStore {
     for (const [key, reading] of this.readings) {
       readings[key] = reading;
       const def = getIndicator(key);
+      // Status debounced tidak boleh menyembunyikan bahwa pembacaan sudah usang.
       statuses[key] = isReadingStale(reading, def.staleAfterSec, now) ? "no_data" : (this.shown.get(key) ?? "no_data");
     }
     this.snapshot = { ready: true, readings, statuses, now };
@@ -98,6 +105,7 @@ class LiveStore {
   }
 
   private applySnapshot(list: LiveReading[]) {
+    // Snapshot menggantikan seluruh state; timer debounce lama tidak boleh tetap berjalan.
     this.debouncers.forEach((debouncer) => debouncer.dispose());
     this.debouncers.clear();
     this.readings.clear();
@@ -118,6 +126,7 @@ class LiveStore {
       if (!previous) continue;
       const trend = previous.trend.slice();
       const last = trend[trend.length - 1];
+      // Tambahkan titik setelah selisih satu menit; jika belum, perbarui titik terakhir.
       if (last && tick.ts - last.t >= 60_000) { trend.shift(); trend.push({ t: tick.ts, v: tick.value }); } else if (last) trend[trend.length - 1] = { t: tick.ts, v: tick.value };
       this.readings.set(tick.key, { ...previous, value: tick.value, ts: tick.ts, trend });
       this.debouncers.get(tick.key)?.push(evaluateStatus(getIndicator(tick.key), tick.value));
@@ -140,10 +149,13 @@ class LiveStore {
     this.source = source;
     source.addEventListener("snapshot", (event) => this.applySnapshot(JSON.parse((event as MessageEvent<string>).data)));
     source.addEventListener("tick", (event) => this.applyTicks(JSON.parse((event as MessageEvent<string>).data)));
+    // Jika belum pernah menerima snapshot, simulasi lokal menggantikan stream yang gagal.
+    // Setelah snapshot, EventSource menangani reconnect dan clock menandai data usang.
     source.onerror = () => { if (!this.readings.size) { source.close(); this.source = null; this.startFallback(); } };
   }
 
   private reconfigureStatuses() {
+    // Ambang baru harus berlaku segera, termasuk untuk pembacaan yang belum berubah.
     for (const [key, reading] of this.readings) {
       const def = getIndicator(key);
       const initial = evaluateStatus(def, reading.value);

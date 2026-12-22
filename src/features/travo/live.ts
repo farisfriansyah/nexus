@@ -15,6 +15,7 @@ export { TRAVO_ALERT_KEYS, travoMetricValue } from "./metrics";
 export const TRAVO_TREND_WINDOW_MS = 12 * 60 * 60 * 1000;
 const MAX_TRAVO_TREND_POINTS = 9_000;
 
+// Riwayat hanya berada di memori browser; reload memulai grafik Travo dari awal.
 const trendHistory = new Map<number, Map<number, Record<string, number | null>>>();
 
 export function recordTravoSnapshot(payload: TravoLivePayload) {
@@ -26,11 +27,13 @@ export function recordTravoSnapshot(payload: TravoLivePayload) {
     history = new Map();
     trendHistory.set(payload.unit, history);
   }
+  // Banyak widget membaca unit yang sama; satu timestamp hanya disimpan sekali.
   if (history.has(timestamp)) return;
 
   const values: Record<string, number | null> = {};
   for (const key of TRAVO_ALERT_KEYS) values[key] = travoMetricValue(payload.processedWeight, key);
   history.set(timestamp, values);
+  // Batasi jendela dan jumlah titik agar riwayat live tidak tumbuh tanpa batas.
   const cutoff = timestamp - TRAVO_TREND_WINDOW_MS;
   for (const recordedAt of history.keys()) {
     if (recordedAt >= cutoff) break;
@@ -65,6 +68,7 @@ export function useTravoLiveGroup(keys: string[], unit: number): TravoLiveGroup 
     const history = trendHistory.get(unit);
     const points = history ? [...history.entries()].sort(([left], [right]) => left - right) : [];
 
+    // Evaluasi ulang terhadap revisi ambang terbaru tanpa menunggu sampel berikutnya.
     for (const key of keys) {
       const def = getIndicator(key);
       const value = data ? travoMetricValue(data.processedWeight, key) : null;
@@ -81,6 +85,7 @@ export function useTravoLiveGroup(keys: string[], unit: number): TravoLiveGroup 
   }, [data, keys, now, thresholdRevision, unit]);
 
   const statuses = Object.fromEntries(keys.map((key) => [key, live.statuses[key] ?? "no_data"]));
+  // Indikator tanpa ambang tidak menentukan status gabungan kartu.
   const countable = keys.filter((key) => getIndicator(key).bands.length > 0);
   const lastTs = data ? Date.parse(data.timestamp) : 0;
   const summary = keys.map((key) => {

@@ -12,6 +12,7 @@ export default async function AnalyticsLayout({ children }: Readonly<{ children:
   const session = await requireSession();
   const canManage = hasManagementAccess(session.user.role);
   const localBypass = isLocalDevBypass((await headers()).get("host"));
+  // Satu QueryProvider dibagikan dashboard dan alert agar polling Travo tidak duplikat.
   return (
     <PreferencesProvider email={session.user.email!} canManage={canManage}>
       <IndicatorThresholdProvider>

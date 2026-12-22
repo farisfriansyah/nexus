@@ -9,6 +9,7 @@ const PreferencesContext = createContext<StoreApi<PreferencesState> | null>(null
 const CanManageContext = createContext(false);
 
 export function PreferencesProvider({ email, canManage = false, children }: { email: string; canManage?: boolean; children: ReactNode }) {
+  // Satu instance store dipertahankan selama provider terpasang, bukan dibuat ulang setiap render.
   const [store] = useState(() => createPreferencesStore(email));
   return <CanManageContext.Provider value={canManage}><PreferencesContext.Provider value={store}>{children}</PreferencesContext.Provider></CanManageContext.Provider>;
 }

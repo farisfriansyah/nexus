@@ -14,6 +14,7 @@ function isSession(value: unknown): value is AppSession {
 }
 
 export async function requireSession(): Promise<AppSession> {
+  // Bypass pengujian dan localhost hanya berlaku sesuai guard di helper masing-masing.
   if (process.env.NODE_ENV !== "production" && process.env.AUTH_E2E_BYPASS === "1") {
     return { user: { name: "E2E Viewer", email: "viewer@mikatasa.com", role: "viewer" }, expires: "2099-01-01T00:00:00.000Z" };
   }
@@ -26,6 +27,7 @@ export async function requireSession(): Promise<AppSession> {
 }
 
 export async function requireManagementAccess(target = "management"): Promise<AppSession> {
+  // Otorisasi diperiksa kembali di server; menyembunyikan tombol bukan kontrol akses.
   const session = await requireSession();
   if (!hasManagementAccess(session.user.role)) {
     await recordSecurityAudit({

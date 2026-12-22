@@ -25,6 +25,7 @@ let cleanupPending = false;
 
 export async function cleanupOldLogs(): Promise<void> {
   const now = Date.now();
+  // Pembersihan dipicu pembacaan Travo dan dibatasi sekali per hari per proses.
   if (cleanupPending || now - lastCleanup < 24 * 60 * 60 * 1000) return;
   cleanupPending = true;
   try {

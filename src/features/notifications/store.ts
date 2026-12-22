@@ -8,6 +8,8 @@ const pageSize = 30;
 export async function listNotifications(before?: number) {
   const db = getDb();
   const where: Prisma.AuditLogWhereInput = { action: "alert.critical" };
+  // Riwayat dan jumlah belum dibaca terpisah dari status merah yang masih memiliki data segar.
+  // Ambil satu baris ekstra untuk mengetahui apakah ada halaman berikutnya.
   const [rows, unread, active] = await Promise.all([
     db.auditLog.findMany({
       where: { ...where, ...(before ? { id: { lt: before } } : {}) },
@@ -55,6 +57,7 @@ export type NotificationUpdate = {
 
 export async function updateNotifications(update: NotificationUpdate, actor: string) {
   const db = getDb();
+  // Status berlaku bersama untuk semua pengguna; perubahan dan audit disimpan atomik.
   return db.$transaction(async (tx) => {
     const result = await tx.auditLog.updateMany({
       where: {

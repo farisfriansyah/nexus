@@ -22,6 +22,7 @@ async function roleFromDatabase(email: string) {
 }
 
 async function roleForEmail(email: string) {
+  // Daftar admin legacy hanya digunakan bila email tidak ditemukan di tabel users.
   return await roleFromDatabase(email) ?? (adminEmails.has(email.toLowerCase()) ? "admin" : "viewer");
 }
 
@@ -39,6 +40,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: { signIn: "/login", error: "/login" },
   callbacks: {
     async signIn({ user, profile }) {
+      // Parameter hd pada Google hanya petunjuk UI; klaim domain tetap diperiksa di server.
       const claims = profile as { email?: string; email_verified?: boolean; hd?: string } | undefined;
       const allowed = isAllowedGoogleProfile({
         email: claims?.email ?? user.email,
@@ -52,6 +54,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return allowed ? true : "/login?error=domain";
     },
     async jwt({ token, user }) {
+      // Role diambil saat login lalu dibawa JWT untuk sesi berikutnya.
       if (user?.email) {
         const email = user.email.toLowerCase();
         token.role = await roleForEmail(email);
@@ -65,6 +68,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   events: {
     async signIn({ user, account }) {
+      // Kegagalan pencatatan login tidak membatalkan autentikasi yang sudah berhasil.
       try {
         if (!user.email) throw new Error("Email login tidak tersedia");
         const email = user.email.toLowerCase();

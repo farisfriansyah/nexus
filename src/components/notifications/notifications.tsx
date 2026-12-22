@@ -58,6 +58,7 @@ export function NotificationsButton() {
 }
 
 export function NotificationsPage() {
+  // Riwayat memakai cursor ID; stack menyimpan cursor agar halaman sebelumnya dapat dibuka.
   const [cursors, setCursors] = useState<(number | undefined)[]>([undefined]);
   const [selected, setSelected] = useState<number[]>([]);
   const [scope, setScope] = useState<"selected" | "all">("selected");
@@ -68,11 +69,13 @@ export function NotificationsPage() {
     mutationFn: changeNotifications,
     onSuccess: async () => {
       setSelected([]);
+      // Refresh juga badge dan halaman lain yang memakai query notifikasi.
       await client.invalidateQueries({ queryKey: ["notifications"] });
     }
   });
   const items = query.data?.items ?? [];
   function update(field: NotificationUpdate["field"], value: boolean, label: string) {
+    // Perubahan semua halaman memerlukan konfirmasi; pilihan lokal langsung dikirim.
     if (scope === "all") setConfirm({ field, value, label });
     else mutation.mutate({ selection: selected, field, value });
   }

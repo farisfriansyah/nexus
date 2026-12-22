@@ -31,6 +31,7 @@ function getThresholdCache(): ThresholdCache {
 }
 
 async function ensureDefaults() {
+  // Tambahkan definisi baru tanpa menimpa ambang yang sudah diubah pengguna.
   const existing = await getDb().indicatorThreshold.findMany({ select: { key: true } });
   const existingKeys = new Set(existing.map((row) => row.key));
   const missing = indicators.filter((indicator) => !existingKeys.has(indicator.key));
@@ -47,6 +48,7 @@ async function ensureDefaults() {
 export async function listIndicatorThresholds(): Promise<IndicatorThresholdRecord[]> {
   const cache = getThresholdCache();
   if (cache.expiresAt > Date.now()) return cache.records;
+  // Permintaan serentak berbagi pembacaan; cache terakhir dipakai saat refresh gagal jika tersedia.
   if (cache.pending) return cache.pending;
 
   const pending = (async () => {
@@ -83,6 +85,7 @@ export async function listIndicatorThresholds(): Promise<IndicatorThresholdRecor
 
 export async function saveIndicatorThreshold(key: string, bands: BandDef[], updatedBy: string | null): Promise<IndicatorThresholdRecord> {
   const saved = await getDb().$transaction(async (tx) => {
+    // Lock menjaga nilai "before" dalam audit selaras dengan perubahan yang disimpan.
     const rows = await tx.$queryRaw<{ bands: unknown }[]>`SELECT bands FROM IndicatorThreshold WHERE \`key\` = ${key} FOR UPDATE`;
     const previous = rows[0] ? await tx.indicatorThreshold.findUniqueOrThrow({ where: { key } }) : null;
     const oldBands = previous?.bands ?? indicators.find((indicator) => indicator.key === key)!.bands;
@@ -95,6 +98,7 @@ export async function saveIndicatorThreshold(key: string, bands: BandDef[], upda
     return result;
   });
   const cache = getThresholdCache();
+  // Pembacaan berikutnya harus mengambil nilai baru; cache bersifat per proses server.
   cache.expiresAt = 0;
   return { key: saved.key, bands, updatedAt: saved.updatedAt, updatedBy: saved.updatedBy };
 }

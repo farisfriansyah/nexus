@@ -72,11 +72,13 @@ export function LayoutEditor({ tab, tabLabel, initial, profileId, profileName }:
   const tabWidgets = useMemo(() => widgetsForTab(tab), [tab]);
   const usedHere = new Set(slide.items.map((item) => item.widgetId));
   const usedAnywhere = new Set(layout.slides.flatMap((entry) => entry.items.map((item) => item.widgetId)));
+  // Validasi semua slide memakai algoritma yang sama dengan renderer TV.
   const overflowSlides = layout.slides.filter((entry) => packSlide(entry.items, entry.rows).overflow.length > 0);
   const fill = Math.round((pack.usedCells / pack.totalCells) * 100);
   const canSave = overflowSlides.length === 0 && !busy;
 
   function commit(next: TabLayout) {
+    // Pertahankan sampai 30 snapshot lama dan tambahkan state saat ini untuk undo lokal.
     setHistory((past) => [...past.slice(-30), layout]);
     setLayout(next);
     setDirty(true);
@@ -109,6 +111,7 @@ export function LayoutEditor({ tab, tabLabel, initial, profileId, profileName }:
   }
   function setRows(rows: number) {
     const clamped = Math.min(MAX_ROWS, Math.max(1, rows));
+    // Tinggi widget tidak boleh melebihi tinggi slide setelah jumlah baris dikurangi.
     updateSlide((current) => ({ ...current, rows: clamped, items: current.items.map((item) => ({ ...item, h: Math.min(item.h, clamped) })) }));
   }
   function patchItem(widgetId: string, patch: Partial<LayoutItem>) {
@@ -141,6 +144,7 @@ export function LayoutEditor({ tab, tabLabel, initial, profileId, profileName }:
   async function save(publish: boolean) {
     setBusy(true);
     try {
+      // Preset disimpan langsung; layout bersama melewati draft sebelum dapat diterbitkan.
       if (profileId) {
         await request("PUT", `/api/tv-layout-profiles/${profileId}/${tab}`, layout);
       } else {

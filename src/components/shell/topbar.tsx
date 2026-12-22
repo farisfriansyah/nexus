@@ -15,6 +15,11 @@ import type { TvLayoutProfileSummary } from "@/features/layout/store";
 
 const PROFILE_STORAGE_KEY = "nexus-tv-layout-profile";
 
+/**
+ * Navigasi bersama TV dan Analitik. Pemilihan preset hanya berlaku untuk TV:
+ * ID disimpan pada perangkat dan disertakan dalam URL agar Server Component
+ * dapat memuat layout yang sama saat berpindah tab atau halaman dimuat ulang.
+ */
 export function Topbar({
   mode, name, email, canManage = false, profiles = [], localBypass = false
 }: {
@@ -28,6 +33,8 @@ export function Topbar({
   const params = useParams<{ tab?: string }>();
   const pathname = usePathname();
   const router = useRouter();
+  // useSyncExternalStore perlu notifikasi sendiri untuk perubahan localStorage
+  // pada tab browser yang sama; popstate menangani navigasi kembali/maju.
   const subscribeProfile = useCallback((onChange: () => void) => {
     window.addEventListener("popstate", onChange);
     window.addEventListener("nexus-profile-change", onChange);
@@ -39,14 +46,18 @@ export function Topbar({
   const getProfileSnapshot = useCallback(() => {
     const urlId = new URL(window.location.href).searchParams.get("profileId") ?? "";
     const storedId = window.localStorage.getItem(PROFILE_STORAGE_KEY) ?? "";
+    // Saat daftar preset gagal dimuat, pertahankan pilihan sampai validasi bisa dilakukan lagi.
     if (!profiles) return urlId || storedId;
+    // URL yang valid menang atas pilihan perangkat; ID yang tidak dikenal diabaikan.
     return [urlId, storedId].find((candidate) => profiles.some((profile) => String(profile.id) === candidate)) ?? "";
   }, [profiles]);
+  // Snapshot server kosong karena URL browser dan localStorage belum tersedia saat SSR.
   const profileId = useSyncExternalStore(subscribeProfile, getProfileSnapshot, () => "");
   const activeTab = getTab(params.tab ?? "")?.slug ?? tabs[0]!.slug;
   const base = mode === "tv" ? "/tv" : "/analytics";
   useEffect(() => {
     if (mode !== "tv") return;
+    // null berarti gagal memuat daftar, bukan daftar kosong: jangan hapus pilihan.
     if (!profiles) return;
     const url = new URL(window.location.href);
     const queryId = url.searchParams.get("profileId") ?? "";
@@ -54,6 +65,7 @@ export function Topbar({
     const selected = [queryId, storedId].find((candidate) => profiles.some((profile) => String(profile.id) === candidate)) ?? "";
     if (selected) window.localStorage.setItem(PROFILE_STORAGE_KEY, selected);
     else window.localStorage.removeItem(PROFILE_STORAGE_KEY);
+    // replace menyelaraskan Server Component tanpa menambah entri riwayat navigasi.
     if (queryId !== selected) {
       if (selected) url.searchParams.set("profileId", selected);
       else url.searchParams.delete("profileId");
@@ -61,6 +73,7 @@ export function Topbar({
     }
     window.dispatchEvent(new Event("nexus-profile-change"));
   }, [mode, pathname, profiles, router]);
+  // Perubahan dari selector memperbarui penyimpanan, URL, dan subscriber lokal.
   function chooseProfile(value: string) {
     if (value) window.localStorage.setItem(PROFILE_STORAGE_KEY, value);
     else window.localStorage.removeItem(PROFILE_STORAGE_KEY);
@@ -71,6 +84,7 @@ export function Topbar({
     window.dispatchEvent(new Event("nexus-profile-change"));
   }
   function tabHref(slug: string) {
+    // Preset berlaku lintas tab TV, tetapi tidak berlaku pada susunan Analitik.
     return `${base}/${slug}${mode === "tv" && profileId ? `?profileId=${profileId}` : ""}`;
   }
   return (

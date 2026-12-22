@@ -14,6 +14,7 @@ export function buildMonthlyRow(key: string, dataset: OpsDataset, ctx: SelectCon
   const previous = series[series.length - 2];
   const value = last.value;
   const isCurrent = ctx.endPeriod === currentPeriod(dataset.generatedAt);
+  // Metadata tambahan hanya mewakili bulan terkini, bukan periode historis yang dipilih.
   const extra = isCurrent ? dataset.extras[key] : undefined;
   return {
     key, label: def.label, unit: def.unit, value, target: def.targetValue ?? null,
@@ -35,6 +36,7 @@ export function buildMtbfPayload(keys: string[], dataset: OpsDataset, ctx: Selec
     const def = getIndicator(key);
     const entry = dataset.mtbf[key] ?? { failures: [], updatedAt: new Date(ctx.now).toISOString(), noData: true };
     const windowDays = mtbfWindows[key] ?? 365;
+    // Jendela kegagalan dihitung terhadap waktu saat ini, bukan bulan Analitik terpilih.
     const inWindow = failuresInWindow(entry.failures, ctx.now, windowDays);
     const last = [...entry.failures].sort().at(-1) ?? null;
     return {
@@ -86,6 +88,7 @@ export function buildMonitoredUnits(dataset: OpsDataset, live: Record<string, Li
     return evaluateStatus(def, reading.value);
   };
   const liveUnit = (id: string, label: string, keys: string[], group: string) => {
+    // Nilai/PIC berasal dari parameter yang diprioritaskan; status gabungan dihitung terpisah.
     const rank: Record<Status, number> = { critical: 0, warning: 1, no_data: 2, on_target: 3, neutral: 4 };
     const worstKey = [...keys].sort((a, b) => rank[liveStatus(a)] - rank[liveStatus(b)])[0]!;
     const def = getIndicator(worstKey);

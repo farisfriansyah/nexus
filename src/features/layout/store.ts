@@ -25,6 +25,7 @@ export async function getTvLayoutProfile(id: number): Promise<TvLayoutProfile | 
   });
 }
 
+/** JSON preset berasal dari database dan harus divalidasi ulang sebelum dipakai renderer. */
 export function getLayoutFromProfile(profile: TvLayoutProfile, tab: string): TabLayout | null {
   if (typeof profile.layouts !== "object" || profile.layouts === null || Array.isArray(profile.layouts)) return null;
   const layout = profile.layouts[tab];
@@ -34,6 +35,7 @@ export function getLayoutFromProfile(profile: TvLayoutProfile, tab: string): Tab
 }
 
 export async function createTvLayoutProfile(name: string, user: string | null): Promise<TvLayoutProfileSummary> {
+  // Preset baru adalah salinan layout terbit tiap tab, bukan referensi ke versi terbit.
   const layouts = Object.fromEntries(await Promise.all(tabs.map(async ({ slug }) => {
     const loaded = await getPublishedLayout(slug);
     const layout = loaded?.layout ?? tvLayouts[slug];
@@ -67,6 +69,7 @@ export async function saveProfileTabLayout(id: number, tab: string, layout: TabL
     if (typeof profile.layouts !== "object" || profile.layouts === null || Array.isArray(profile.layouts)) {
       throw new Error(`Profil layout ${id} memiliki format layout yang tidak valid`);
     }
+    // Perbarui tab yang diedit sambil mempertahankan layout tab lain dalam JSON preset.
     await tx.tvLayoutProfile.update({ where: { id }, data: {
       layouts: { ...profile.layouts, [tab]: layout } as Prisma.InputJsonValue
     } });
@@ -108,7 +111,7 @@ async function latest(tab: string, status: "draft" | "published", db: Prisma.Tra
   return checked.ok ? { layout: checked.layout, version: row.version } : null;
 }
 
-/** Layout yang ditampilkan TV/Analitik: versi terbit terbaru, jatuh ke seed bila DB kosong/tidak terjangkau. */
+/** Layout TV terbit terbaru, jatuh ke seed bila DB kosong/tidak terjangkau. */
 export async function getPublishedLayout(tab: string): Promise<LoadedLayout | null> {
   try {
     const row = await latest(tab, "published");
@@ -138,6 +141,7 @@ export async function saveDraft(tab: string, layout: TabLayout, user: string | n
     const existing = await db.layoutVersion.findFirst({ where: { tab, status: "draft" }, orderBy: { version: "desc" } });
     const published = await latest(tab, "published", db);
     let version: number;
+    // Draft yang belum diterbitkan diperbarui; versi terbit tetap menjadi riwayat.
     if (existing && (!published || existing.version > published.version)) {
       await db.layoutVersion.update({ where: { id: existing.id }, data: { data: layout, createdBy: user } });
       version = existing.version;

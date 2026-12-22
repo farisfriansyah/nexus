@@ -29,6 +29,7 @@ function readingLabel(type: ProductionType, reading: ProductionReading | null, n
 export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  // Hanya widget yang dekat viewport melakukan polling; riwayat dibagi melalui query key yang sama.
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -48,6 +49,7 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
     retry: 1
   });
   const history = useQuery({
+    // Endpoint mengembalikan semua reaktor, sehingga query dapat dipakai bersama.
     queryKey: ["production-history"],
     queryFn: ({ signal }) => fetchJson<ProductionHistory>("/api/production/history", signal),
     enabled: visible,
@@ -56,6 +58,7 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
     retry: 1
   });
   const reactorHistory = history.data?.[title];
+  // Waktu server menghindari status usang palsu saat jam browser tidak sinkron.
   const serverTime = live.data ? Date.parse(live.data.serverTime) : NaN;
   const series = productionTypes.map((type) => ({
     name: labels[type],
@@ -69,12 +72,14 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
     dataLabels: { enabled: false },
     xaxis: {
       type: "datetime",
+      // Rentang tetap tiga jam walau data riwayat hanya mencakup sebagian jendela.
       min: Number.isFinite(serverTime) ? serverTime - 3 * 60 * 60_000 : undefined,
       max: Number.isFinite(serverTime) ? serverTime : undefined,
       labels: { formatter: (_value, timestamp) => formatProductionAxisTime(timestamp) },
       tickAmount: 4
     },
     yaxis: [
+      // VAM dan Catalyst berbagi satuan berat; suhu memiliki sumbu kanan sendiri.
       { seriesName: ["VAM", "Catalyst"], title: { text: "Berat (kg)" }, labels: { formatter: (value) => value.toFixed(0) } },
       { seriesName: "Temp", opposite: true, title: { text: "Suhu (°C)" }, labels: { formatter: (value) => value.toFixed(0) } }
     ],

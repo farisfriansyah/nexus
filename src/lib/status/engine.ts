@@ -10,6 +10,10 @@ export function bandContains(band: BandDef, value: number): boolean {
 
 export interface Evaluation { status: Status; gap: boolean }
 
+/**
+ * Tanpa data menghasilkan no_data, sedangkan indikator tanpa band bersifat netral.
+ * gap membedakan nilai yang tidak tercakup konfigurasi dari pembacaan yang hilang.
+ */
 export function evaluateStatusDetailed(def: Pick<IndicatorDef, "key" | "bands">, value: number | null | undefined): Evaluation {
   if (value === null || value === undefined || Number.isNaN(value)) return { status: "no_data", gap: false };
   if (def.bands.length === 0) return { status: "neutral", gap: false };
@@ -41,13 +45,14 @@ export function validateBands(bands: BandDef[]): BandIssue[] {
     }
     if (previous.max > current.min) issues.push({ kind: "overlap", between: [current.min, previous.max] });
     else if (previous.max < current.min) issues.push({ kind: "gap", between: [previous.max, current.min] });
+    // Pada batas yang sama, tepat satu band harus menyertakan nilai batas tersebut.
     else if (previous.maxInclusive && current.minInclusive) issues.push({ kind: "overlap", between: [current.min, current.min] });
     else if (!previous.maxInclusive && !current.minInclusive) issues.push({ kind: "gap", between: [current.min, current.min] });
   }
   return issues;
 }
 
-/** Terburuk dari seluruh status: critical > warning > no_data > on_target; neutral diabaikan. */
+/** Terburuk dari seluruh status: critical > no_data > warning > on_target; neutral diabaikan. */
 export function aggregateStatus(statuses: readonly Status[]): Status {
   const relevant = statuses.filter((status) => status !== "neutral");
   if (relevant.length === 0) return statuses.length > 0 ? "neutral" : "no_data";

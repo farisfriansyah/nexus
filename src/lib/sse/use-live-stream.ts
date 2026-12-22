@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { logError } from "@/lib/error-log";
 
+/** Melacak heartbeat stream untuk watchdog; bukan langganan nilai sensor. */
 export function useLiveStream(source: string) {
   const [connected, setConnected] = useState(false);
   const [lastEventAt, setLastEventAt] = useState(() => Date.now());
@@ -24,6 +25,7 @@ export function useLiveStream(source: string) {
 
     const poll = () => {
       if (disposed) return;
+      // Endpoint heartbeat dipakai sebagai fallback ketika SSE berulang kali gagal.
       const heartbeatUrl = source.replace(/\/stream$/, "/heartbeat");
       pollTimer = window.setInterval(() => {
         void fetch(heartbeatUrl)
@@ -49,6 +51,7 @@ export function useLiveStream(source: string) {
       };
       stream.onmessage = () => { setConnected(true); setLastEventAt(Date.now()); };
       stream.addEventListener("reconnect", () => {
+        // Penutupan terjadwal server bukan kegagalan dan tidak perlu backoff.
         if (disposed || eventSource !== stream) return;
         stream.close();
         connect();
@@ -62,8 +65,10 @@ export function useLiveStream(source: string) {
         setConnected(false);
         stream.close();
         attempt += 1;
+        // Backoff membatasi laju reconnect; hanya kegagalan pertama yang dicatat.
         const delay = Math.min(30_000, 1_000 * 2 ** Math.min(attempt, 5));
         reconnectTimer = window.setTimeout(connect, delay);
+        // Setelah tiga kegagalan, heartbeat polling menjaga watchdog selama SSE dicoba kembali.
         if (attempt >= 3 && !pollTimer) poll();
       };
     };

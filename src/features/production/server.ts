@@ -12,6 +12,11 @@ const payloadSchema = z.object({
   timestamp: z.string().datetime({ offset: true })
 });
 
+/**
+ * Mengambil pembacaan satu reaktor: VAM/CATALYST dari listener HTTP, TEMP dari
+ * weight_logs. Kegagalan setiap sensor dikembalikan terpisah; kegagalan query
+ * konfigurasi dilempar agar route dapat mengembalikan error untuk seluruh widget.
+ */
 export async function getProductionLive(reactor: string): Promise<ProductionLive> {
   const configs = await getDb().$queryRaw<Sensor[]>`
     SELECT id, reactorId, UPPER(tipe) AS tipe, listenerApiPort
@@ -20,6 +25,7 @@ export async function getProductionLive(reactor: string): Promise<ProductionLive
   `;
   const readings: ProductionLive["readings"] = { VAM: null, CATALYST: null, TEMP: null };
   const errors: ProductionLive["errors"] = {};
+  // Sensor dibaca paralel; konfigurasi yang hilang atau duplikat tidak dipilih secara acak.
   await Promise.all(productionTypes.map(async (type) => {
     const matches = configs.filter((config) => config.tipe === type);
     if (matches.length !== 1) {
@@ -30,6 +36,7 @@ export async function getProductionLive(reactor: string): Promise<ProductionLive
     const config = matches[0]!;
     if (type === "TEMP") {
       try {
+        // Timestamp weight_logs diasumsikan waktu Jakarta; suhu memakai sampel database terbaru.
         const rows = await getDb().$queryRaw<TemperatureRow[]>`
           SELECT processedWeight AS value, DATE_FORMAT(weight_logs.timestamp, '%Y-%m-%dT%H:%i:%s+07:00') AS timestamp
           FROM weight_logs WHERE machine_id = ${config.id}
@@ -47,6 +54,7 @@ export async function getProductionLive(reactor: string): Promise<ProductionLive
       }
       return;
     }
+    // Port harus numerik dan berada dalam rentang TCP sebelum membentuk URL upstream.
     const port = config.listenerApiPort?.trim();
     if (!port || !/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
       console.error(`[production] Port ${reactor} ${type} tidak valid`);
@@ -68,10 +76,16 @@ export async function getProductionLive(reactor: string): Promise<ProductionLive
       errors[type] = "Sensor tidak dapat dihubungi atau datanya tidak valid";
     }
   }));
+  // Jam server dipakai klien untuk membandingkan usia sampel, bukan jam perangkat TV.
   return { readings, errors, serverTime: new Date().toISOString() };
 }
 
+/**
+ * Mengembalikan titik rata-rata lima menit per reaktor dan tipe selama tiga jam.
+ * Timestamp bucket menggunakan asumsi Asia/Jakarta yang sama dengan weight_logs.
+ */
 export async function getProductionHistory(): Promise<ProductionHistory> {
+  // Agregasi tiga jam untuk semua reaktor dibagikan antar-widget; sensor duplikat dikecualikan.
   const rows = await getDb().$queryRaw<HistoryRow[]>`
     SELECT STRAIGHT_JOIN c.reactorId, c.tipe,
       CONCAT(DATE_FORMAT(w.timestamp, '%Y-%m-%dT%H:'), LPAD(FLOOR(MINUTE(w.timestamp) / 5) * 5, 2, '0'), ':00+07:00') AS bucket,
@@ -90,6 +104,7 @@ export async function getProductionHistory(): Promise<ProductionHistory> {
     GROUP BY c.reactorId, c.tipe, bucket ORDER BY bucket
   `;
   const history: ProductionHistory = {};
+  // Jangan mengubah AVG null atau timestamp rusak menjadi titik grafik bernilai nol.
   for (const row of rows) {
     if (!(productionTypes as readonly string[]).includes(row.tipe) || row.value === null || !Number.isFinite(Number(row.value)) || !Number.isFinite(Date.parse(row.bucket))) continue;
     const reactor = history[row.reactorId] ??= {};

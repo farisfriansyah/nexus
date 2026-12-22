@@ -2,6 +2,7 @@ import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { PrismaClient } from "@/generated/prisma/client";
 import { databaseConnectionUrl } from "./db-config";
 
+// Gunakan kembali client dan pool pada hot reload agar tidak membuat pool untuk setiap modul.
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export function getDb(): PrismaClient {

@@ -31,6 +31,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
   const [emblaRef, emblaApi] = useEmblaCarousel(emblaOptions);
   const [selected, setSelected] = useState(0);
   const [visibleSlides, setVisibleSlides] = useState<number[]>([0]);
+  // Slide yang terlihat selama animasi tetap dipasang walau di luar radius preload.
   const mountedSlides = useMemo(() => mountedSlideIndices(slides.length, selected, visibleSlides), [slides.length, selected, visibleSlides]);
   const activeSlide = slides[selected] ?? slides[0];
   const [progress, setProgress] = useState(0);
@@ -46,6 +47,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
 
   useEffect(() => {
     if (!emblaApi) return;
+    // Sinkronkan posisi carousel dan slide yang benar-benar terlihat saat transisi.
     const update = () => setSelected(emblaApi.selectedScrollSnap());
     const updateVisible = () => {
       const visible = emblaApi.slidesInView();
@@ -76,6 +78,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
   }, [emblaApi, slides.length]);
 
   useEffect(() => {
+    // Interaksi pengguna menunda autoplay selama 10 detik dan mengulang progres.
     let idleTimer = window.setTimeout(() => setIdle(true), 10_000);
     const activity = () => {
       setIdle(false);
@@ -104,6 +107,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
   }, []);
 
   useEffect(() => {
+    // Watchdog mengandalkan heartbeat aplikasi, bukan validitas pembacaan sensor.
     const heartbeatMs = heartbeatReloadMinutes * 60_000;
     const watchdog = window.setInterval(() => {
       if (Date.now() - lastEventAt > heartbeatMs) window.location.reload();
@@ -114,6 +118,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
   useEffect(() => {
     const visibility = () => setDocumentVisible(!document.hidden);
     document.addEventListener("visibilitychange", visibility);
+    // Jangan memutar saat dijeda, pengguna aktif, tab tersembunyi, atau hanya ada satu slide.
     if (!autoplayEnabled || pausedByUser || !idle || slides.length < 2 || !documentVisible) {
       return () => document.removeEventListener("visibilitychange", visibility);
     }
@@ -139,6 +144,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
       void fetch(profileId ? `/api/tv-layout-profiles/${profileId}/${tab}` : `/api/layout/${tab}`, { cache: "no-store" })
         .then((response) => {
           if (profileId && (response.status === 404 || response.status === 422)) {
+            // Preset terhapus atau layout tabnya tidak valid: kembali ke layout biasa.
             window.localStorage.removeItem("nexus-tv-layout-profile");
             const url = new URL(window.location.href);
             url.searchParams.delete("profileId");
@@ -203,6 +209,7 @@ export function TvDashboard({ layout, tab, profileId, debug, heartbeatReloadMinu
 const TvSlide = memo(function TvSlide({ slide, active, mounted, debug }: {
   slide: Slide; active: boolean; mounted: boolean; debug: boolean;
 }) {
+  // Posisi dihitung hanya untuk slide yang dipasang; slide lain tetap mempertahankan slot carousel.
   const placed = useMemo(() => mounted ? packSlide(slide.items, slide.rows).placed : [], [mounted, slide]);
   return (
     <section className={`tv-slide ${active ? "is-active" : ""}`} aria-label={slide.title}>

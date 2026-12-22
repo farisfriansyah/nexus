@@ -16,6 +16,7 @@ export default async function TvPage({ params, searchParams }: {
     logError("Server: gagal memuat preset TV", error);
     return null;
   }) : null;
+  // Preset yang valid diprioritaskan; jika tidak tersedia, gunakan layout terbit atau seed.
   const profileLayout = profile && getLayoutFromProfile(profile, tab);
   const layout = profileLayout ?? (await getPublishedLayout(tab))?.layout;
   if (!layout) notFound();

@@ -24,12 +24,14 @@ export function AnalyticsDashboard({ layout, tab }: { layout: LegacyLayout; tab:
 
 function AnalyticsContent({ layout, tab }: { layout: LegacyLayout; tab: string }) {
   const hidden = usePreferences((state) => state.hiddenAnalytic[tab] ?? NO_HIDDEN);
+  // Periode mencakup bulan berjalan dan 11 bulan sebelumnya untuk widget bulanan.
   const periods = useMemo(() => { const end = currentPeriod(nowMs()); return Array.from({ length: 12 }, (_, index) => shiftPeriod(end, -index)); }, []);
   const [period, setPeriod] = useState(periods[0]!);
   const [pic, setPic] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [openSlideId, setOpenSlideId] = useState("");
   const toggleWidget = usePreferences((state) => state.toggleWidget);
+  // Stream ini memantau koneksi aplikasi, bukan sumber data aktual semua widget.
   const live = useLiveStream("/api/mock/stream");
   const slides = resolveLegacyLayout(layout, new Set(hidden));
   const pics = useMemo(() => [...new Set(widgetsForTab(tab).flatMap((widget) => widget.pics ?? []))].sort(), [tab]);
@@ -69,6 +71,7 @@ function AnalyticsContent({ layout, tab }: { layout: LegacyLayout; tab: string }
                     const widget = column.widgetId ? getWidget(column.widgetId) : undefined;
                     if (!widget) return null;
                     const Widget = widget.component;
+                    // Filter PIC meredupkan widget lain, bukan menghapusnya dari layout.
                     const dim = Boolean(pic) && Boolean(widget.pics?.length) && !widget.pics!.includes(pic);
                     return (
                       <article className="analytic-widget" key={column.id} data-dim={dim ? "true" : undefined} data-widget-id={widget.id} onClick={() => { setOpenSlideId(slide.id); setOpenId(widget.id); }}>
@@ -83,6 +86,7 @@ function AnalyticsContent({ layout, tab }: { layout: LegacyLayout; tab: string }
           </section>
         </TravoSlideProvider>
       ))}
+      {/* Drawer berada di luar daftar slide, sehingga memerlukan konteks unit sendiri. */}
       <TravoSlideProvider slideId={openSlideId}>
         <WidgetDrawer title={openWidget?.title ?? ""} open={Boolean(openWidget)} onOpenChange={(open) => { if (!open) { setOpenId(null); setOpenSlideId(""); } }}>
           {openWidget && Detail ? <Detail widgetId={openWidget.id} title={openWidget.title} /> : undefined}

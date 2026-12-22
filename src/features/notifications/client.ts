@@ -7,6 +7,7 @@ export type NotificationPage = Awaited<ReturnType<typeof listNotifications>>;
 export type Notification = NotificationPage["items"][number];
 
 export function useNotifications(before?: number) {
+  // Cursor menjadi bagian key agar cache setiap halaman terpisah dari badge halaman pertama.
   return useQuery({
     queryKey: ["notifications", before ?? null],
     queryFn: async (): Promise<NotificationPage> => {

@@ -5,6 +5,7 @@ export function isDevLoginEnabled(): boolean {
 }
 
 export function isLocalDevBypass(host: string | null): boolean {
+  // Bypass hanya untuk proses dev lokal; tidak berlaku pada production atau sesi E2E.
   return process.env.NODE_ENV === "development"
     && process.env.AUTH_LOCAL_BYPASS === "1"
     && process.env.AUTH_E2E_BYPASS !== "1"

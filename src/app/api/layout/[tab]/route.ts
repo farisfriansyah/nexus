@@ -10,6 +10,7 @@ export async function GET(request: Request, { params }: Ctx) {
   await requireSession();
   const { tab } = await params;
   if (!getTab(tab)) return Response.json({ error: "Tab tidak ditemukan" }, { status: 404 });
+  // Pembaca biasa memakai layout terbit; editor dapat meminta draft terbaru.
   const wantsDraft = new URL(request.url).searchParams.get("draft") === "1";
   const loaded = wantsDraft ? await getEditableLayout(tab).catch((error: unknown) => {
     logError("Server: gagal memuat draft layout, menggunakan layout terbit", error);
@@ -22,6 +23,7 @@ export async function PUT(request: Request, { params }: Ctx) {
   const session = await requireManagementAccess("layout.save");
   const { tab } = await params;
   if (!getTab(tab)) return Response.json({ error: "Tab tidak ditemukan" }, { status: 404 });
+  // Validasi bentuk dan kapasitas slide sebelum membuat versi draft.
   const checked = validateLayout(await request.json().catch(() => null), tab);
   if (!checked.ok) return Response.json({ error: checked.error }, { status: 422 });
   try {

@@ -27,6 +27,7 @@ export function createStatusDebouncer(
 
   return {
     push(raw) {
+      // Kembali ke status tampil membatalkan perubahan yang belum sempat stabil.
       if (raw === shown) { clear(); return; }
       if (pending === raw) return;
       clear();

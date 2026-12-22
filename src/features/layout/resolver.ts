@@ -16,6 +16,7 @@ export function packSlide(items: readonly LayoutItem[], rows: number): PackResul
   let usedCells = 0;
   for (const item of items) {
     let spot: { x: number; y: number } | null = null;
+    // Pencarian dimulai lagi dari kiri atas untuk setiap widget agar celah dapat diisi.
     for (let y = 0; y + item.h <= rows && !spot; y += 1) {
       for (let x = 0; x + item.w <= GRID_COLS && !spot; x += 1) {
         let free = true;
@@ -25,6 +26,7 @@ export function packSlide(items: readonly LayoutItem[], rows: number): PackResul
         if (free) spot = { x, y };
       }
     }
+    // Widget berikutnya tetap dicoba meski widget ini tidak menemukan ruang.
     if (!spot) { overflow.push(item); continue; }
     for (let dy = 0; dy < item.h; dy += 1) for (let dx = 0; dx < item.w; dx += 1) occupied[spot.y + dy]![spot.x + dx] = true;
     usedCells += item.w * item.h;
@@ -34,6 +36,7 @@ export function packSlide(items: readonly LayoutItem[], rows: number): PackResul
 }
 
 export function resolveLayout(layout: TabLayout, hiddenWidgetIds: ReadonlySet<string>): Slide[] {
+  // Slide kosong tidak ditampilkan dalam carousel setelah preferensi pengguna diterapkan.
   return layout.slides.flatMap((slide) => {
     const items = slide.items.filter((item) => !hiddenWidgetIds.has(item.widgetId));
     return items.length ? [{ ...slide, items }] : [];

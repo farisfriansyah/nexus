@@ -9,6 +9,7 @@ export default async function LayoutEditorPage({ params, searchParams }: { param
   const info = getTab(tab);
   if (!info) notFound();
   const profileId = query.profileId && /^\d+$/.test(query.profileId) ? Number(query.profileId) : null;
+  // Editor preset menyimpan perubahan langsung ke preset; editor biasa memakai draft.
   if (profileId && Number.isSafeInteger(profileId)) {
     const profile = await getTvLayoutProfile(profileId).catch((error: unknown) => {
       logError("Server: gagal memuat preset editor", error);

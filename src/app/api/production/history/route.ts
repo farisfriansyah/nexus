@@ -8,6 +8,7 @@ const headers = { "Cache-Control": "no-store" };
 export async function GET() {
   await requireSession();
   try {
+    // Satu respons berisi seluruh reaktor sehingga widget dapat berbagi cache query.
     return Response.json(await getProductionHistory(), { headers });
   } catch (error) {
     console.error("[production] Gagal membaca riwayat", error);

@@ -31,6 +31,7 @@ export async function GET(request: Request) {
       };
       const params = new URL(request.url).searchParams;
       request.signal.addEventListener("abort", stop);
+      // Snapshot dan tick ini simulasi; heartbeat biasa tidak membawa data sensor.
       if (params.get("live") === "1") {
         const simulator = createLiveSimulator(parseScenario(params.get("scenario")));
         const send = (event: string, data: unknown) => {
@@ -42,6 +43,7 @@ export async function GET(request: Request) {
       }
       heartbeat();
       timer = setInterval(heartbeat, 15_000);
+      // Beri tahu klien sebelum penutupan terjadwal agar reconnect tidak dianggap gangguan.
       closer = setTimeout(() => {
         try {
           controller.enqueue(encoder.encode("event: reconnect\ndata: {}\n\n"));

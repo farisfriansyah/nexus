@@ -24,6 +24,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   let configs: TravoConfig[];
   try {
+    // Urutan port numerik menentukan pemetaan unit 1-4 ke konfigurasi TRAVO.
     configs = await getDb().$queryRaw<TravoConfig[]>`
       SELECT machineId, listenerApiPort
       FROM tcp_configs
@@ -81,6 +82,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     port,
     ...checked.data
   };
+  // Kegagalan audit dicatat, tetapi tidak membatalkan pembacaan sensor yang sudah valid.
   try {
     await recordTravoAlertTransitions(data);
   } catch (error) {
