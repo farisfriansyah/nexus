@@ -146,3 +146,101 @@ test("dark is default and theme toggle switches to light", async ({ page }) => {
   await page.getByRole("button", { name: "Ganti ke tema terang" }).click();
   await expect(page.locator("html")).toHaveClass(/light/);
 });
+
+test("grafik Logistik terlihat di TV dan Analitik pada kedua tema", async ({ page }) => {
+  for (const mode of ["tv", "analytics"]) {
+    await page.goto(`/${mode}/logistik`);
+    const widget = page.locator('[data-widget="logistik.order-fulfillment"]');
+    const line = widget.locator(".apexcharts-line").first();
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    for (const theme of ["terang", "gelap"]) {
+      await expect(line).not.toHaveCSS("stroke", "none");
+      await expect(line).not.toHaveCSS("stroke", "rgba(0, 0, 0, 0)");
+      await page.getByRole("button", { name: `Ganti ke tema ${theme}` }).click();
+    }
+    await expect(line).not.toHaveCSS("stroke", "none");
+  }
+});
+
+test("delivery dan stock logistik menampilkan grafik serta filter contoh", async ({ page }) => {
+  await page.goto("/tv/logistik");
+  await page.getByRole("button", { name: "Jeda slide" }).click();
+  const delivery = page.locator('[data-widget="logistik.order-fulfillment"]');
+  await expect(delivery.locator(".apexcharts-bar-series")).toBeVisible();
+  await expect(delivery.locator(".apexcharts-line-series")).toBeVisible();
+  await expect(delivery.getByRole("row", { name: /^2025 / })).toBeVisible();
+  await delivery.getByRole("checkbox", { name: "2025" }).uncheck();
+  await expect(delivery.getByRole("row", { name: /^2025 / })).toHaveCount(0);
+  await page.getByRole("button", { name: "Slide 27", exact: true }).click();
+  const stock = page.locator('[data-widget="logistik.stock-vs-order"]');
+  await expect(stock.getByRole("row")).toHaveCount(6);
+  await expect(stock).toContainText("Free = physical");
+});
+
+test("seluruh slide TV Logistik tetap berada dalam viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/tv/logistik");
+  await page.getByRole("button", { name: "Jeda slide" }).click();
+  const dots = page.getByRole("group", { name: "Pilih slide" }).getByRole("button");
+  for (let index = 0; index < await dots.count(); index += 1) {
+    await dots.nth(index).click();
+    await expect(dots.nth(index)).toHaveAttribute("aria-current", "true");
+    const dimensions = await page.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }));
+    expect(dimensions.width).toBeLessThanOrEqual(1280);
+    expect(dimensions.height).toBeLessThanOrEqual(720);
+  }
+});
+
+test("wake lock yang ditolak tidak memunculkan console error dan dicoba lagi saat kembali terlihat", async ({ page }) => {
+  await page.addInitScript(() => {
+    let visible = true;
+    let allowed = false;
+    document.addEventListener("test-hide", () => { visible = false; });
+    document.addEventListener("test-show", () => { visible = true; allowed = true; });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visible ? "visible" : "hidden" });
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: {
+      request: async () => {
+        if (!allowed) throw new DOMException("Denied", "NotAllowedError");
+        return { released: false, release: async () => {} };
+      }
+    } });
+  });
+  const wakeErrors: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error" && message.text().includes("wake lock")) wakeErrors.push(message.text()); });
+  await page.goto("/tv/ops-eng");
+  const warning = page.getByRole("status", { name: "Wake lock tidak tersedia; layar dapat tidur" });
+  await expect(warning).toBeVisible();
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("test-hide"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("test-show"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(warning).toHaveCount(0);
+  expect(wakeErrors).toEqual([]);
+});
+
+test("wake lock yang selesai setelah halaman tersembunyi dilepas", async ({ page }) => {
+  await page.addInitScript(() => {
+    let visible = true;
+    document.addEventListener("test-hide", () => { visible = false; });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => visible ? "visible" : "hidden" });
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: {
+      request: () => new Promise((resolve) => {
+        document.addEventListener("test-resolve-lock", () => resolve({
+          released: false,
+          release: async () => { sessionStorage.setItem("wake-released", "yes"); }
+        }), { once: true });
+        sessionStorage.setItem("wake-requested", "yes");
+      })
+    } });
+  });
+  await page.goto("/tv/ops-eng");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("wake-requested"))).toBe("yes");
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("test-hide"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("test-resolve-lock"));
+  });
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("wake-released"))).toBe("yes");
+});

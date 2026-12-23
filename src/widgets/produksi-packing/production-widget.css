@@ -1,4 +1,6 @@
 .production-widget { height: 100%; min-height: 0; }
+.production-widget .wx-titles { flex: 1; flex-wrap: nowrap; }
+.production-widget .wx-sub { min-width: 0; font-size: .8em; overflow-wrap: anywhere; }
 .production-content { display: flex; flex-direction: column; min-height: 0; gap: .35rem; }
 .production-meta { display: flex; flex-wrap: wrap; gap: .3rem 1rem; color: var(--app-muted); font-size: .8em; }
 .production-history-label { color: var(--app-muted); font-size: .8em; }

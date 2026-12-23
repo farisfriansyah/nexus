@@ -2,6 +2,7 @@ import type { TabLayout } from "@/features/layout/schema";
 import { tabs } from "@/config/tabs";
 import { legacyToGrid, type LegacyLayout } from "@/config/layouts/legacy";
 import { opsEngLayout } from "@/widgets/ops-eng/layout";
+import { logistikSlides } from "@/features/logistik/slides.config";
 import { productionSlides } from "@/features/production/config";
 
 const baseLayouts: Record<string, LegacyLayout> = {
@@ -34,6 +35,7 @@ const baseLayouts: Record<string, LegacyLayout> = {
     }))
   },
   "ops-eng": opsEngLayout,
+  "logistik": logistikSlides,
   reserved: {
     tab: "reserved",
     slides: [
@@ -50,6 +52,12 @@ const baseLayouts: Record<string, LegacyLayout> = {
 export const tvLayouts = Object.fromEntries(
   tabs.map(({ slug }) => [slug, legacyToGrid(baseLayouts[slug]!)])
 ) as Record<string, TabLayout>;
+
+const logistikTvLayout = legacyToGrid({
+  ...logistikSlides,
+  slides: logistikSlides.slides.filter((slide) => slide.id !== "logistik-p27" && slide.id !== "logistik-p29")
+});
+tvLayouts.logistik = logistikTvLayout;
 
 /** Analitik tetap memakai susunan baris/kolom bawaan (tidak ikut layout editor TV). */
 export const analyticLayouts = Object.fromEntries(tabs.map(({ slug }) => [slug, baseLayouts[slug]!])) as Record<string, LegacyLayout>;

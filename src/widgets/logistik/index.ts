@@ -1,0 +1,66 @@
+import type { WidgetDefinition } from "@/features/widgets-registry/types";
+import { LogistikWidget } from "./logistik-widget";
+
+export const logistikWidgetNames: Record<string, string> = {
+  "logistik.order-fulfillment": "Order Fulfillment (YtD)",
+  "logistik.cumulative-delivery-yoy": "Cumulative Delivery (YoY)",
+  "logistik.five-year-delivery": "Pengiriman 5 Tahun",
+  "logistik.product-base-delivery": "Pengiriman per Base Produk",
+  "logistik.top10-fg-delivery": "Top 10 Finished Goods",
+  "logistik.otd": "%OTD per Segmen",
+  "logistik.eff-output-whse-a": "Output Whse A / MP",
+  "logistik.eff-output-delivery": "Output Delivery / MP",
+  "logistik.eff-bbm": "Efisiensi BBM",
+  "logistik.whse-a-util-total": "Utilisasi Whse A — Total",
+  "logistik.whse-a-util-ma1": "Utilisasi MA-1",
+  "logistik.whse-a-util-ma4": "Utilisasi MA-4",
+  "logistik.whse-a-util-table": "Detail Utilisasi Gudang",
+  "logistik.inv-days-fg": "Inventory Days — FG",
+  "logistik.inv-days-wip-j": "Inventory Days — WIP J",
+  "logistik.inv-days-material": "Inventory Days — Material",
+  "logistik.inv-days-packaging": "Inventory Days — Packaging",
+  "logistik.inv-days-sparepart-g": "Inventory Days — Sparepart G",
+  "logistik.opname-whse-a": "Stock Opname — Whse A",
+  "logistik.opname-whse-j-wip": "Stock Opname — Whse J-WIP",
+  "logistik.opname-whse-b-material": "Stock Opname — Whse B Material",
+  "logistik.opname-whse-b-packaging": "Stock Opname — Whse B Packaging",
+  "logistik.opname-whse-b-half-finished": "Stock Opname — B-½ Jadi",
+  "logistik.opname-whse-a-promosi": "Stock Opname — A-Promosi",
+  "logistik.opname-whse-c-reject": "Stock Opname — C-Reject",
+  "logistik.opname-whse-d-drum-peti": "Stock Opname — D-Drum/Peti",
+  "logistik.opname-whse-e-eceran": "Stock Opname — E-Eceran",
+  "logistik.opname-whse-g-teknik": "Stock Opname — G-Teknik",
+  "logistik.opname-whse-i-oli-solar": "Stock Opname — I-Oli & Solar",
+  "logistik.dds-blek": "DDS — Blek",
+  "logistik.dds-dus": "DDS — Dus",
+  "logistik.dds-drum-paper": "DDS — Drum Paper",
+  "logistik.dds-drum-seng": "DDS — Drum Seng",
+  "logistik.deadstock-whse-a": "Dead Stock — Whse A",
+  "logistik.deadstock-whse-b": "Dead Stock — Whse B",
+  "logistik.deadstock-whse-c": "Dead Stock — Whse C",
+  "logistik.deadstock-whse-e": "Dead Stock — Whse E",
+  "logistik.deadstock-whse-g": "Dead Stock — Whse G",
+  "logistik.oos-alert": "OOS Alert",
+  "logistik.planning-accuracy": "Planning Accuracy",
+  "logistik.schedule-disruption": "Schedule Disruption",
+  "logistik.cancellation-issue": "Cancellation Issue",
+  "logistik.forklift-utilization": "Forklift Utilization",
+  "logistik.logistic-cost": "Logistic Cost",
+  "logistik.accident": "Kecelakaan Kerja",
+  "logistik.product-sales-trend": "Product Sales Trend",
+  "logistik.stock-vs-order": "Stock vs Order",
+  "logistik.delivery-tracking": "Delivery Tracking",
+  "logistik.plan-execution-monitoring": "Plan Execution Monitoring"
+};
+
+export const logistikWidgets: WidgetDefinition[] = Object.entries(logistikWidgetNames).map(([id, title]) => ({
+  id,
+  title,
+  tab: "logistik",
+  modes: id === "logistik.product-sales-trend" || id === "logistik.delivery-tracking" || id === "logistik.plan-execution-monitoring"
+    ? ["analytic"]
+    : ["tv", "analytic"],
+  defaultSize: { minWidth: 220, minHeight: 140 },
+  component: LogistikWidget,
+  pics: ["Rudy P.", "Robi", "Gunawan", "Adelina", "Adel", "Gries", "Handoyo", "Raymond", "Puji", "Ronald", "Ryan"]
+}));

@@ -67,6 +67,8 @@ Tombol notifikasi menampilkan indikator Travo yang merah berdasarkan pembacaan t
 
 ## Database lokal XAMPP
 
+Widget Produksi & Packing membaca nama produk dan kode batch dari baris `reactor_data` terbaru untuk setiap `reactor_id`, berdasarkan `created_date` lalu `id`. Waktu yang ditampilkan mengikuti zona waktu sesi database; baris terbaru dapat berasal dari periode sebelumnya dan bukan jaminan batch masih berjalan. Pembacaan diperbarui bersama data live setiap 10 detik saat widget terlihat.
+
 1. Jalankan **MySQL** dari XAMPP Control Panel dan buat database `nexus_plant` lewat phpMyAdmin dengan collation `utf8mb4_unicode_ci`.
 2. Atur `DATABASE_URL` di `.env.local` ke `mysql://root@127.0.0.1:3306/nexus_plant`. Jika root memakai password atau port MySQL berbeda, sesuaikan URL (encode karakter khusus pada password).
 3. Terapkan skema: `pnpm db:migrate`.

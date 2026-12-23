@@ -18,6 +18,8 @@ export type ProductionReading = { value: number; timestamp: string };
 export type ProductionLive = {
   readings: Record<ProductionType, ProductionReading | null>;
   errors: Partial<Record<ProductionType, string>>;
+  product: { name: string | null; code: string | null; recordedAt: string } | null;
+  productError?: string;
   serverTime: string;
 };
 export type ProductionPoint = { timestamp: string; value: number };

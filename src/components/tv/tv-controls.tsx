@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Maximize, Pause, Play } from "lucide-react";
+import { AlertTriangle, Maximize, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/features/preferences/preferences-provider";
 import { logError } from "@/lib/error-log";
@@ -13,6 +13,7 @@ export function TvControls({
   onTogglePause: () => void; onSelect: (index: number) => void;
 }) {
   const [wakeSupported] = useState(() => typeof navigator !== "undefined" && "wakeLock" in navigator);
+  const [wakeUnavailable, setWakeUnavailable] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const intervalSeconds = usePreferences((state) => state.intervalSeconds);
 
@@ -25,20 +26,49 @@ export function TvControls({
   useEffect(() => {
     if (!wakeSupported) return;
     let lock: WakeLockSentinel | undefined;
+    let generation = 0;
+    let pending = false;
+    let disposed = false;
+    const release = (sentinel: WakeLockSentinel) => {
+      if (!sentinel.released) void sentinel.release().catch((error: unknown) => logError("Browser: gagal melepas wake lock", error));
+    };
     const requestLock = () => {
-      if (document.visibilityState !== "visible") return;
-      void navigator.wakeLock.request("screen").then((requested) => { lock = requested; })
-        .catch((error: unknown) => logError("Browser: gagal mengaktifkan wake lock", error));
+      if (document.visibilityState !== "visible" || pending || (lock && !lock.released)) return;
+      const requestGeneration = ++generation;
+      pending = true;
+      void navigator.wakeLock.request("screen").then((requested) => {
+        if (disposed || generation !== requestGeneration || document.visibilityState !== "visible") {
+          release(requested);
+          return;
+        }
+        lock = requested;
+        setWakeUnavailable(false);
+      }).catch((error: unknown) => {
+        if (disposed || generation !== requestGeneration) return;
+        setWakeUnavailable(true);
+        if (!(error instanceof DOMException && error.name === "NotAllowedError")) {
+          logError("Browser: gagal mengaktifkan wake lock", error);
+        }
+      }).finally(() => {
+        if (generation === requestGeneration) pending = false;
+      });
     };
     const visibility = () => {
       if (document.visibilityState === "visible") requestLock();
-      else if (lock && !lock.released) void lock.release().catch((error: unknown) => logError("Browser: gagal melepas wake lock", error));
+      else {
+        generation += 1;
+        pending = false;
+        if (lock) release(lock);
+        lock = undefined;
+      }
     };
     requestLock();
     document.addEventListener("visibilitychange", visibility);
     return () => {
+      disposed = true;
+      generation += 1;
       document.removeEventListener("visibilitychange", visibility);
-      if (lock && !lock.released) void lock.release().catch((error: unknown) => logError("Browser: gagal melepas wake lock", error));
+      if (lock) release(lock);
     };
   }, [wakeSupported]);
 
@@ -66,6 +96,7 @@ export function TvControls({
         {paused ? <Play size={15} /> : <Pause size={15} />}
       </Button>
       <span className="interval-readout">{intervalSeconds}s</span>
+      {wakeUnavailable && <span className="tv-wake-warning" role="status" aria-label="Wake lock tidak tersedia; layar dapat tidur" title="Wake lock tidak tersedia; layar dapat tidur"><AlertTriangle size={15} aria-hidden="true" /></span>}
       <Button variant="ghost" size="icon" aria-label={fullscreen ? "Keluar layar penuh" : "Layar penuh"} onClick={() => void toggleFullscreen()}>
         <Maximize size={15} />
       </Button>

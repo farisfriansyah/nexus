@@ -137,6 +137,7 @@ a { color: inherit; text-decoration: none; }
 .slide-progress { height: 2px; width: 7rem; background: var(--app-border); overflow: hidden; }
 .slide-progress span { display: block; height: 100%; background: var(--app-accent); transition: width .1s linear; }
 .interval-readout { color: var(--app-muted); font-variant-numeric: tabular-nums; font-size: var(--font-size-body); }
+.tv-wake-warning { display: inline-flex; color: var(--status-warning); }
 .cursor-hidden { cursor: none; }
 .cursor-hidden .tv-controls { opacity: .12; }
 .debug-label, .debug-size, .debug-grid-label { position: absolute; z-index: 2; color: var(--status-warning); background: #111b; padding: 2px 5px; font-family: monospace; font-size: var(--font-size-body); }

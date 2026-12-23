@@ -58,6 +58,9 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
     retry: 1
   });
   const reactorHistory = history.data?.[title];
+  const productSubtitle = live.data && !live.data.productError
+    ? `Product Name: ${live.data.product?.name ?? "Tidak tersedia"} · Batch Number: ${live.data.product?.code ?? "Tidak tersedia"}`
+    : undefined;
   // Waktu server menghindari status usang palsu saat jam browser tidak sinkron.
   const serverTime = live.data ? Date.parse(live.data.serverTime) : NaN;
   const series = productionTypes.map((type) => ({
@@ -90,10 +93,11 @@ export function ProductionWidget({ mode, widgetId, title }: WidgetProps) {
   };
   return (
     <div ref={ref} className="production-widget">
-      <WidgetCard mode={mode} widgetId={widgetId} title={title} subtitle="Production & Packaging" showDummyBadge={false}
+      <WidgetCard mode={mode} widgetId={widgetId} title={title} subtitle={productSubtitle} showDummyBadge={false}
         loading={visible && live.isLoading} error={live.isError ? live.error.message : null} onRetry={() => void live.refetch()}>
         <div className="production-content">
-          <div className="production-meta"><span>Product Name: Tidak tersedia</span><span>Batch Number: Tidak tersedia</span></div>
+          {live.data?.productError && <div className="production-meta" role="alert">{live.data.productError}</div>}
+          {live.data?.product && <div className="production-meta">Data terakhir: {live.data.product.recordedAt} (waktu database)</div>}
           <div className="production-history-label">Riwayat 3 jam · rata-rata 5 menit</div>
           <div className="production-chart">
             {history.isError ? <p role="alert">Riwayat tidak dapat dimuat. <button type="button" onClick={(event) => { event.stopPropagation(); void history.refetch(); }}>Coba lagi</button></p>

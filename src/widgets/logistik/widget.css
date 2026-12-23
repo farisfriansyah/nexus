@@ -1,0 +1,41 @@
+.logistik-content { display: flex; flex-direction: column; gap: .45rem; height: 100%; min-height: 0; min-width: 0; }
+.wx-analytic .logistik-content { height: 440px; }
+.logistik-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.logistik-kpi { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+.logistik-kpi span, .logistik-kpi small, .logistik-note { color: var(--app-muted); font-size: .78rem; }
+.logistik-kpi strong { font-size: clamp(1.3rem, 2.2vw, 2rem); font-variant-numeric: tabular-nums; }
+.logistik-plot { flex: 1; min-height: 90px; min-width: 0; }
+.logistik-chart { min-width: 0; min-height: 0; }
+.logistik-years { display: flex; align-items: center; gap: .55rem; margin: 0; padding: 0; border: 0; font-size: .75rem; }
+.logistik-years legend { float: left; margin-right: .55rem; color: var(--app-muted); }
+.logistik-years label { white-space: nowrap; }
+.logistik-select { color: var(--app-muted); font-size: .8rem; }
+.logistik-select select { margin-left: .5rem; padding: .2rem .4rem; border: 1px solid var(--app-border); border-radius: .3rem; background: var(--app-surface); color: var(--app-text); }
+.logistik-table-wrap { max-height: 30%; overflow: auto; min-width: 0; }
+.logistik-table { width: 100%; border-collapse: collapse; font-size: clamp(.65rem, .8vw, .85rem); font-variant-numeric: tabular-nums; }
+.logistik-table th, .logistik-table td { padding: .3em .45em; border-bottom: 1px solid var(--app-border); text-align: left; white-space: nowrap; }
+.logistik-table th { color: var(--app-muted); font-weight: 600; }
+.logistik-top { display: flex; flex: 1; min-height: 0; gap: .5rem; }
+.logistik-top > * { flex: 1; max-height: 100%; min-width: 0; }
+.logistik-gauges { display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; min-height: 0; align-items: center; }
+.logistik-gauge { display: grid; gap: .45rem; padding: .8rem; border: 1px solid var(--app-border); border-radius: .6rem; }
+.logistik-gauge strong { font-size: clamp(1.4rem, 3vw, 3rem); color: var(--gauge-color); }
+.logistik-gauge small { color: var(--app-muted); }
+.logistik-gauge.is-green { --gauge-color: var(--status-on-target); }
+.logistik-gauge.is-yellow { --gauge-color: var(--status-warning); }
+.logistik-gauge.is-red { --gauge-color: var(--status-critical); }
+.logistik-gauge.is-grey, .logistik-gauge.is-neutral { --gauge-color: var(--app-muted); }
+.logistik-meter { height: .6rem; overflow: hidden; border-radius: 1rem; background: var(--app-border); }
+.logistik-meter span { display: block; height: 100%; border-radius: inherit; background: var(--gauge-color); }
+.logistik-matrix { display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; min-height: 0; overflow: auto; }
+.logistik-matrix .logistik-gauge { padding: .5rem; }
+.logistik-forklift { display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; overflow: auto; }
+.logistik-forklift-units { display: grid; gap: .3rem; margin-top: .4rem; }
+.logistik-forklift .logistik-gauge { padding: .35rem; gap: .1rem; }
+.logistik-forklift .logistik-gauge strong { font-size: clamp(1rem, 1.5vw, 1.6rem); }
+.logistik-empty { display: grid; place-items: center; color: var(--app-muted); text-align: center; }
+@media (max-width: 900px) {
+  .logistik-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logistik-matrix, .logistik-forklift { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logistik-top { flex-direction: column; }
+}

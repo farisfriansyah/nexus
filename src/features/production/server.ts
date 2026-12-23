@@ -6,6 +6,7 @@ import { z } from "zod";
 type Sensor = { id: number; reactorId: string; tipe: string; listenerApiPort: string };
 type HistoryRow = { reactorId: string; tipe: string; bucket: string; value: number | null };
 type TemperatureRow = { value: number | null; timestamp: string };
+type ProductRow = { product_name: string | null; product_code: string | null; recorded_at: string };
 
 const payloadSchema = z.object({
   processedWeight: z.union([z.number(), z.string().regex(/^[+-]?\d+(?:\.\d+)?$/)]),
@@ -25,8 +26,10 @@ export async function getProductionLive(reactor: string): Promise<ProductionLive
   `;
   const readings: ProductionLive["readings"] = { VAM: null, CATALYST: null, TEMP: null };
   const errors: ProductionLive["errors"] = {};
+  let product: ProductionLive["product"] = null;
+  let productError: string | undefined;
   // Sensor dibaca paralel; konfigurasi yang hilang atau duplikat tidak dipilih secara acak.
-  await Promise.all(productionTypes.map(async (type) => {
+  await Promise.all([...productionTypes.map(async (type) => {
     const matches = configs.filter((config) => config.tipe === type);
     if (matches.length !== 1) {
       errors[type] = matches.length ? "Konfigurasi sensor duplikat" : "Sensor belum tersedia";
@@ -75,9 +78,24 @@ export async function getProductionLive(reactor: string): Promise<ProductionLive
       console.error(`[production] Gagal membaca ${reactor} ${type}`, error);
       errors[type] = "Sensor tidak dapat dihubungi atau datanya tidak valid";
     }
-  }));
+  }), (async () => {
+    try {
+      const rows = await getDb().$queryRaw<ProductRow[]>`
+        SELECT product_name, product_code, DATE_FORMAT(created_date, '%d-%m-%Y %H:%i') AS recorded_at
+        FROM reactor_data
+        WHERE reactor_id = ${reactor}
+        ORDER BY created_date DESC, id DESC
+        LIMIT 1
+      `;
+      const row = rows[0];
+      if (row) product = { name: row.product_name?.trim() || null, code: row.product_code?.trim() || null, recordedAt: row.recorded_at };
+    } catch (error) {
+      console.error(`[production] Gagal membaca produk ${reactor}`, error);
+      productError = "Data produk tidak dapat dibaca";
+    }
+  })()]);
   // Jam server dipakai klien untuk membandingkan usia sampel, bukan jam perangkat TV.
-  return { readings, errors, serverTime: new Date().toISOString() };
+  return { readings, errors, product, productError, serverTime: new Date().toISOString() };
 }
 
 /**

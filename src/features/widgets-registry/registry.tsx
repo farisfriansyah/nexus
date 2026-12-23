@@ -3,12 +3,13 @@ import { plantKpiWidgets } from "@/widgets/plant-kpi";
 import { produksiPackingWidgets } from "@/widgets/produksi-packing";
 import { reservedWidgets } from "@/widgets/reserved";
 import { opsEngWidgets } from "@/widgets/ops-eng";
+import { logistikWidgets } from "@/widgets/logistik";
 
 export type { DashboardMode, WidgetDefinition, WidgetProps } from "./types";
 export { EmptyWidget } from "@/widgets/_shared/empty-widget";
 
 /** Menambah widget: buat folder di src/widgets/<tab>/<widget>, daftarkan di index tab. */
-export const widgetRegistry: WidgetDefinition[] = [...plantKpiWidgets, ...produksiPackingWidgets, ...opsEngWidgets, ...reservedWidgets];
+export const widgetRegistry: WidgetDefinition[] = [...plantKpiWidgets, ...produksiPackingWidgets, ...opsEngWidgets, ...logistikWidgets, ...reservedWidgets];
 
 const byId = new Map(widgetRegistry.map((widget) => [widget.id, widget]));
 

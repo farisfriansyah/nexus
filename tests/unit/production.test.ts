@@ -14,6 +14,7 @@ import { formatProductionAxisTime, formatProductionReadingTime, formatProduction
 describe("production sensors", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.query.mockResolvedValue([]);
     mocks.session.mockResolvedValue({});
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -61,6 +62,31 @@ describe("production sensors", () => {
       const result = await getProductionLive("RB");
       expect(result.readings.VAM).toBeNull();
       expect(result.errors.VAM).toBeTruthy();
+    } finally { log.mockRestore(); }
+  });
+
+  it("uses the newest product record for the requested reactor", async () => {
+    mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ product_name: " Produk A ", product_code: " Batch 123 ", recorded_at: "23-12-2026 09:43" }]);
+    const result = await getProductionLive("RB");
+    expect(result.product).toEqual({ name: "Produk A", code: "Batch 123", recordedAt: "23-12-2026 09:43" });
+    const [sql, reactor] = mocks.query.mock.calls[1]!;
+    expect(sql.join("?")).toMatch(/WHERE reactor_id = \?\s+ORDER BY created_date DESC, id DESC\s+LIMIT 1/);
+    expect(reactor).toBe("RB");
+  });
+
+  it("distinguishes missing product data from a database error without hiding sensor readings", async () => {
+    mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    expect((await getProductionLive("S10")).product).toBeNull();
+    mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ product_name: null, product_code: "  ", recorded_at: "23-12-2026 09:43" }]);
+    expect((await getProductionLive("RB")).product).toEqual({ name: null, code: null, recordedAt: "23-12-2026 09:43" });
+    mocks.query.mockResolvedValueOnce([]).mockRejectedValueOnce(new Error("database failure"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await getProductionLive("RB");
+      expect(result.product).toBeNull();
+      expect(result.productError).toBe("Data produk tidak dapat dibaca");
+      expect(result.errors.VAM).toBe("Sensor belum tersedia");
+      expect(log).toHaveBeenCalled();
     } finally { log.mockRestore(); }
   });
 

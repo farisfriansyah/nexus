@@ -9,7 +9,8 @@ test("shows live production readings and five reactor groups", async ({ page }) 
   await page.route("**/api/production/*", (route) => route.fulfill({ json: {
     serverTime: timestamp,
     readings: { VAM: { value: 12.5, timestamp }, CATALYST: null, TEMP: { value: 42, timestamp } },
-    errors: { CATALYST: "Sensor belum tersedia" }
+    errors: { CATALYST: "Sensor belum tersedia" },
+    product: { name: "Produk A", code: "Batch 123", recordedAt: "23-12-2026 09:43" }
   } }));
   await page.route("**/api/production/history", (route) => route.fulfill({ json: {
     RB: {
@@ -49,7 +50,16 @@ test("shows live production readings and five reactor groups", async ({ page }) 
   await page.mouse.move(box!.x + box!.width * 0.99, box!.y + box!.height / 2);
   await expect(widget.locator(".apexcharts-tooltip-title")).toContainText("WIB");
   expect(errors).toEqual([]);
-  await expect(widget.getByText("Product Name: Tidak tersedia")).toBeVisible();
+  const header = widget.locator(".wx-head");
+  await expect(header.getByText("Product Name: Produk A")).toBeVisible();
+  await expect(header.getByText("Batch Number: Batch 123")).toBeVisible();
+  const machineBox = await header.getByRole("heading", { name: "RB" }).boundingBox();
+  const productBox = await header.locator(".wx-sub").boundingBox();
+  expect(machineBox).not.toBeNull();
+  expect(productBox).not.toBeNull();
+  expect(productBox!.x).toBeGreaterThanOrEqual(machineBox!.x + machineBox!.width);
+  await expect(widget.getByText("Data terakhir: 23-12-2026 09:43 (waktu database)")).toBeVisible();
+  await expect(widget.getByText("Production & Packaging")).toHaveCount(0);
 });
 
 test("refreshes every ten seconds and distinguishes current and stale temperature data", async ({ page }) => {
@@ -69,7 +79,8 @@ test("refreshes every ten seconds and distinguishes current and stale temperatur
         CATALYST: null,
         TEMP: { value: 42, timestamp: new Date(serverTime - (stale ? 100_000 : 60_000)).toISOString() }
       },
-      errors: { CATALYST: "Sensor belum tersedia" }
+      errors: { CATALYST: "Sensor belum tersedia" },
+      product: stale ? { name: "Produk Baru", code: "B-2", recordedAt: "23-12-2026 10:00" } : null
     } });
   });
   await page.route("**/api/production/history", (route) => route.fulfill({ json: {} }));
@@ -79,6 +90,8 @@ test("refreshes every ten seconds and distinguishes current and stale temperatur
   await page.goto("/analytics/produksi-packing");
   const widget = page.locator('[data-widget="production-rb"]');
   await expect(widget.getByText("42,0 °C")).toBeVisible();
+  await expect(widget.getByText("Product Name: Tidak tersedia")).toBeVisible();
+  await expect(widget.getByText("Batch Number: Tidak tersedia")).toBeVisible();
   await expect(widget.getByText(/Data usang/)).toHaveCount(0);
   const initialRequests = requests;
   stale = true;
@@ -86,6 +99,8 @@ test("refreshes every ten seconds and distinguishes current and stale temperatur
   expect(requests).toBe(initialRequests);
   await expect.poll(() => requests, { timeout: 12_000 }).toBeGreaterThan(initialRequests);
   await expect(widget.getByText(/Data usang/)).toBeVisible();
+  await expect(widget.getByText("Product Name: Produk Baru")).toBeVisible();
+  await expect(widget.getByText("Batch Number: B-2")).toBeVisible();
 });
 
 test("logs browser errors and a failed production query while showing its error", async ({ page }) => {
